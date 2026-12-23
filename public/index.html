@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080f1e"><title>SCIENCE ARENA V14 · 연구소 대전</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header id="top">
+ <div class="brand"><span class="emblem" aria-hidden="true"><b></b></span><span>SCIENCE <em>ARENA</em></span><small class="edition">V14</small></div>
+ <div class="topside">
+ <span id="status" class="status" hidden></span>
+ <button class="quiet" id="guideBtn" aria-label="플레이 방법"><i class="question">?</i><span>플레이 방법</span></button>
+ <button class="quiet iconButton" id="sound" title="효과음 켜기" aria-label="효과음 켜기"><span class="soundIcon"><i></i><i></i><i></i><i></i></span></button>
+ <button class="quiet iconButton" id="fullscreen" title="전체 화면" aria-label="전체 화면"><i class="expand"></i></button>
+ <button id="exit" class="quiet" hidden>나가기</button>
+ </div>
+</header>
+<main id="lobbyView">
+ <div class="pick">
+ <div class="showcase" id="showcase">
+  <div id="heroArt"></div><div class="shading"></div><div class="goldcorners"></div>
+  <div class="previewTools">
+   <button id="modelBtn" aria-haspopup="dialog"><i class="playIcon"></i>전장과 업적</button>
+   <button id="previewBtn" aria-haspopup="dialog">스킬 미리보기</button>
+  </div>
+  <div class="intro">
+   <div class="hero-class" id="heroClass"></div>
+   <div id="heroTitle"></div><h1 id="heroName"></h1>
+   <p id="science"></p>
+  </div>
+  <div class="skillLine"><div class="previewSkills" id="heroDetail"></div><div class="ability" id="ability"></div></div>
+ </div>
+ <div class="selection">
+  <div class="filters"><h2>과학자 선택 <small id="heroCount" aria-live="polite"></small></h2><div id="fieldFilter"></div>
+   <select id="roleFilter" aria-label="역할 필터"><option value="전체">모든 역할</option><option>탱커</option><option>원거리</option><option>치유</option><option>제어</option></select></div>
+  <div class="scientistTools">
+   <input type="search" id="searchScientist" aria-label="과학자 이름, 업적 또는 스킬 검색" placeholder="이름 · 업적 · 스킬 검색" autocomplete="off" maxlength="60">
+   <button id="newOnly" type="button" aria-pressed="false">신규 21명</button>
+   <button id="resetRoster" type="button">초기화</button>
+  </div>
+  <div id="heroGrid"></div>
+  <p class="castKey"><i></i> 금색 표시는 신규 과학자 21명입니다. 과학자를 선택한 뒤 ‘전장과 업적’에서 이동과 기본 공격 동작을 확인하세요.</p>
+ </div>
+ </div>
+ <aside id="matchPanel">
+  <div class="pickTitle"><h2>전장 선택</h2><span class="four">4 <em>VS</em> 4</span></div>
+  <div id="maps"></div><div id="mapHint"></div>
+  <div id="joinPanel">
+   <label for="nickname">닉네임</label>
+   <input id="nickname" maxlength="16" autocomplete="off" placeholder="연구원 이름을 입력하세요" value="연구원">
+   <button id="practice" class="primary play"><i class="playIcon"></i>AI 연습 대전</button>
+   <div id="onlineOptions"><div class="split">온라인 대전</div>
+   <div class="duo"><button class="secondary" id="create">방 만들기</button><button class="secondary" id="openJoin">코드로 참가</button></div></div>
+   <div class="fileHint" id="fileHint" hidden>AI 연습 대전에서 방 채팅을 시험할 수 있습니다. 다른 사람과 대화하려면 온라인 대전 주소에서 같은 방에 참가하세요.</div>
+  </div>
+  <div id="roomPanel" hidden>
+   <div class="codeBox"><div><small>방 코드</small><b id="roomCode"></b></div><button class="secondary" id="copy">복사</button></div>
+   <div id="teamSlots"></div><button id="start" class="primary play">대전 시작</button><p id="hostHint"></p>
+  </div>
+  <div id="feedback" role="status" hidden></div>
+ </aside>
+</main>
+<section id="battleView" hidden>
+ <div id="battleField">
+  <canvas id="arena" aria-label="전장 · 바닥을 누르면 이동하고 적을 누르면 공격합니다."></canvas>
+  <div id="score">
+   <div class="side blue"><div class="teamStat"><span id="blueInfo"></span><b id="blueKills">0</b></div><div class="healthLine"><i id="blueCore"></i></div></div>
+   <div class="watch"><b id="clock">08:00</b><small id="matchMode"></small></div>
+   <div class="side red"><div class="teamStat"><b id="redKills">0</b><span id="redInfo"></span></div><div class="healthLine"><i id="redCore"></i></div></div>
+  </div>
+  <div class="battleTools"><button class="hudButton" id="battleHelp" title="플레이 방법" aria-label="플레이 방법">?</button><button class="hudButton" id="battleSound" title="효과음" aria-label="효과음"><span class="soundIcon"><i></i><i></i><i></i><i></i></span></button><button class="hudButton" id="battleFull" aria-label="전체 화면"><i class="expand"></i></button><button class="hudButton" id="battleExit" title="나가기" aria-label="나가기">×</button></div>
+  <div id="eventText" hidden></div>
+  <div id="respawn" hidden></div>
+  <div class="mapWrap"><button id="overview" title="전체 전장 보기 (M)">전체 전장</button><button id="base" aria-label="귀환 지점으로 이동" title="기지로 이동 (B)">귀환 <kbd>B</kbd></button><canvas id="mini" width="384" height="216" aria-label="미니맵 · 누르면 해당 지점으로 이동"></canvas></div>
+  <div id="battleFeedback" role="status" hidden></div><div id="boons"></div>
+  <div id="focusBox" hidden></div>
+  <div id="skillTip" hidden></div>
+  <section id="aimPanel" aria-label="스킬 조준" hidden>
+    <div class="aimBody"><b id="aimName"></b><span id="aimText"></span><small id="aimHint"></small><small id="touchHint">드래그로 조준하고 손을 떼면 발사</small></div>
+    <div id="radiusControl" hidden><div class="spread"><button id="narrow" aria-label="범위 축소">−</button><strong id="sizeValue"></strong><button id="widen" aria-label="범위 확대">+</button></div><small id="gainValue"></small></div>
+    <button id="cancelAim" aria-label="조준 취소">취소</button>
+  </section>
+ </div>
+ <div id="console">
+  <div id="playerHud"></div>
+  <div id="skillbar"></div>
+  <div class="actions"><button id="farm" title="가까운 적 로봇 추적 (F)">로봇 <kbd>F</kbd></button><button id="stop" title="이동 정지 (S)">정지 <kbd>S</kbd></button><button id="attack" title="선택한 대상 공격 (Space)">공격 <kbd>Space</kbd></button></div>
+ </div>
+ <div id="endOverlay" class="scrim" hidden><div class="result" role="dialog" aria-label="대전 결과"><div id="resultEn"></div><h2 id="resultTitle"></h2><p id="resultReason"></p><div id="resultStats"></div><div id="teamRoster"></div><div class="duo"><button class="secondary" id="backHome">로비로</button><button class="primary" id="rematch">다시 대전</button></div><p id="resultNote"></p></div></div>
+</section>
+<div id="roomChat" data-stage="lobby" hidden>
+ <button id="chatLaunch" type="button" aria-expanded="false" aria-controls="chatPanel" title="방 채팅 열기 (Enter)">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.5a3 3 0 0 0 3-3v-6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h2v4l5.2-4z"/><path d="M7 8h10M7 11h6"/></svg>
+  <span>방 채팅</span><b id="chatUnread" hidden></b>
+ </button>
+ <section id="chatPanel" aria-labelledby="chatTitle" hidden>
+  <header class="chat-head">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.5a3 3 0 0 0 3-3v-6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h2v4l5.2-4z"/><path d="M7 8h10M7 11h6"/></svg>
+   <h2 id="chatTitle">방 채팅</h2><small id="chatCode"></small>
+   <button id="chatClose" type="button" title="채팅 접기 (Esc)" aria-label="채팅 접기">×</button>
+  </header>
+  <p id="chatScope"></p>
+  <p id="chatEmpty">아직 대화가 없어요. 첫 메시지를 남겨 보세요.</p>
+  <ol id="chatLog" role="log" aria-label="방 채팅 내역" aria-live="polite" aria-relevant="additions" tabindex="0" hidden></ol>
+  <button id="chatLatest" type="button" hidden></button>
+  <form id="chatForm">
+   <div><input id="chatInput" type="text" placeholder="메시지 입력" aria-label="메시지 입력, 최대 200자" aria-describedby="chatScope chatError" enterkeyhint="send" dir="auto" autocomplete="off">
+    <small id="chatCounter" hidden></small></div>
+   <button id="chatSend" type="submit" disabled>보내기</button>
+  </form>
+  <p id="chatError" role="status" hidden></p>
+ </section>
+</div>
+<dialog id="modelDialog" aria-labelledby="modelTitle">
+ <div class="dialogBar"><h2 id="modelTitle">전장 모습</h2><button class="closeDialog" aria-label="닫기">×</button></div>
+ <div class="modelStage">
+  <canvas id="modelCanvas" width="832" height="540" aria-label="전장 캐릭터의 동작"></canvas>
+  <div class="modelSource"><div id="modelPhoto"></div><strong id="modelName"></strong><span id="modelField"></span></div>
+ </div>
+ <div class="poseButtons" aria-label="동작 선택" role="group">
+  <button data-pose="idle">대기</button><button data-pose="walk" aria-pressed="true">걷기</button><button data-pose="attack">기본 공격</button>
+ </div>
+ <div id="researchNote" hidden><strong id="researchTopic"></strong><p id="researchText"></p>
+  <div id="researchSkills"></div>
+  <a id="bioLink" target="_blank" rel="noopener noreferrer" hidden>인물과 업적 자료 ↗</a>
+  <small id="fieldType"></small></div>
+</dialog>
+<dialog id="spellDialog">
+ <div class="dialogBar"><h2 id="spellTitle">스킬 미리보기</h2><button class="closeDialog" aria-label="닫기">×</button></div>
+ <canvas id="spellCanvas" width="860" height="436" aria-label="선택한 스킬의 전투 연출 예시"></canvas>
+ <div class="labTools"><button id="labToggle" class="secondary">직접 조준</button><span id="labText" role="status"></span><div class="spread" id="labControls" hidden><button id="labMinus" aria-label="미리보기 범위 축소">−</button><strong id="labValue">100%</strong><button id="labPlus" aria-label="미리보기 범위 확대">+</button><small id="labPower"></small></div></div>
+ <div class="sampleControls"><div id="sampleSkills" class="previewSkills"></div><div class="ability" id="spellInfo"></div></div>
+ <div class="discovery"><b>업적과 스킬</b><span id="principle"></span><a id="sourceLink" hidden target="_blank" rel="noopener noreferrer">연구 자료 ↗</a></div>
+</dialog>
+<dialog id="joinDialog"><div class="dialogBar"><h2>대전방 참가</h2><button class="closeDialog" aria-label="닫기">×</button></div><form id="joinForm"><label for="roomInput">초대받은 방 코드 6자리를 입력하세요.</label><input maxlength="6" autocomplete="off" placeholder="ABC234" id="roomInput" required><p id="joinError" role="alert"></p><button type="submit" id="join" class="primary play">참가하기</button></form></dialog>
+<dialog id="guide"><div class="dialogBar"><h2>플레이 방법</h2><button class="closeDialog" aria-label="닫기">×</button></div>
+ <div class="guideBody">
+ <h3>상대 연구소의 핵심 결정을 파괴하세요</h3>
+ <p>공격로마다 있는 상대 방어탑을 모두 제거하면 핵심 결정의 보호가 풀립니다. 경기 시작 3분 뒤부터 금빛 고리가 있는 공성 로봇이 출발해 시설에 2.5배 피해를 줍니다. 5분이 지나면 모든 시설이 받는 피해가 50% 증가합니다. 제한 시간 8분이 되면 남은 시설 체력 합계, 그다음 처치 수로 승패를 정합니다.</p>
+ <h3>이동과 전투</h3><p>바닥을 클릭하거나 터치하면 이동합니다. 적이나 몬스터를 클릭하면 해당 대상만 추적해 기본 공격합니다. Space와 공격 버튼은 클릭한 대상만 공격합니다. 대상이 쓰러지면 멈추며, 다음 상대는 직접 선택해야 합니다. 바닥을 클릭하거나 S를 누르면 추적이 해제됩니다. 미니맵을 누르면 먼 곳으로 이동할 수 있습니다. 사망 후 7초 뒤 부활하며 아군 핵심 결정 근처에서는 체력이 회복됩니다.</p>
+ <div class="controls"><span><kbd>F</kbd> 적 로봇 추적</span><span><kbd>Space</kbd> 선택한 대상 공격</span><span><kbd>S</kbd> 정지</span><span><kbd>B</kbd> 기지로 이동</span><span><kbd>M</kbd> 전체 전장</span><span><kbd>↑↓←→</kbd> 이동</span><span><kbd>QWER</kbd> 스킬 사용</span></div>
+ <h3>방 채팅</h3>
+ <p>대기실과 결과 화면은 오른쪽 아래, 전투 중에는 오른쪽 도구 모음 아래의 말풍선을 누르세요. PC에서는 Enter로 열고 메시지를 입력한 뒤 Enter로 보냅니다. Esc 또는 ×로 접습니다. 채팅 중에도 전투는 계속됩니다.</p>
+ <p>상대 팀을 포함한 같은 방 참가자 모두에게 보입니다. 한 번에 200자까지 보낼 수 있으며, 최근 80개가 같은 방의 다음 경기까지 이어집니다. 모두 퇴장하면 기록이 지워집니다. AI 연습에서는 나에게만 보입니다.</p>
+ <h3>로봇을 처치해 스킬을 해금하세요</h3>
+ <p>적 로봇 직접 처치 시 25 EN과 35 XP, 근처에서 아군이 처치하면 12 EN과 20 XP를 얻습니다. 필드에서는 초당 2 EN, 아군 기지에서는 초당 36 EN이 자동 충전됩니다. 최대 180 EN입니다. 귀환 버튼이나 B로 아군 핵심 결정까지 걸어갈 수 있습니다.</p>
+ <div id="skillRules"></div>
+ <p>키보드나 하단 스킬 버튼으로 조준을 시작합니다. 마우스를 움직여 옅은 청록색 가이드와 금색 적중 표시를 확인한 뒤 왼쪽 클릭으로 발사하세요. 터치에서는 전장을 누른 채 조준하고 손을 떼면 발사됩니다. 우클릭, Esc, 같은 키 또는 취소 버튼으로 조준을 해제할 수 있습니다.</p>
+ <h3>조준과 범위 조절</h3>
+ <p>직선은 가장 먼저 만난 적 한 명, 부채꼴은 그 안의 모든 적을 공격합니다. 빗나가도 발사하면 에너지를 씁니다. 돌진은 도착 지점에 피해를 줍니다. 최대 사거리 밖을 가리키면 범위와 돌진의 중심은 사거리 끝에 놓입니다.</p>
+ <p>범위 지정 기술은 휠이나 − / + 버튼으로 반경을 60~100%로 바꿀 수 있습니다. 일반 범위기는 반경을 10%p 줄일 때마다 피해가 5%p 높아집니다. 보일은 반경 60%에서 피해가 140%가 됩니다. 보어의 W는 80·160·240 중 조준한 거리에 가장 가까운 단계로 도약합니다. 단일 치유는 자신이나 부상한 아군을, 둔화와 끌어당기기는 적을 선택하세요. 보호막과 주변 아군 전체 회복은 즉시 발동합니다.</p>
+ <h3>필드 아이템과 중립 몬스터</h3><div id="guideItems"></div>
+ <p>물약 위로 이동하면 자동 사용되며 24초 뒤 다시 나타납니다. 체력이 가득 차면 회복 물약을 남겨 둡니다. 몬스터는 청록의 정원과 잿불 협곡에만 등장하고 공격을 받으면 반격합니다.</p>
+ <small>선택창과 전투 상태창에서 같은 과학자의 이름과 초상을 확인할 수 있습니다. 금색 고리가 내 위치를, 발밑 팀 색상 원호가 남은 체력을 나타냅니다.</small>
+ </div>
+</dialog>
+<dialog id="audioDialog" aria-labelledby="soundTitle">
+ <div class="dialogBar"><h2 id="soundTitle">소리 설정</h2><button class="closeDialog" aria-label="닫기">×</button></div>
+ <div class="mixer">
+ <label for="musicVolume">배경음악 <output id="musicValue"></output></label><input type="range" id="musicVolume" min="0" max="100" step="1">
+ <label for="effectsVolume">효과음 <output id="effectsValue"></output></label><input type="range" id="effectsVolume" min="0" max="100" step="1">
+ <div class="duo"><button id="muteAll" class="secondary">모두 음소거</button><button id="testSound" class="secondary">Q 스킬 듣기</button></div>
+ <small id="soundNote"></small>
+ </div>
+</dialog>
+<dialog id="leave"><div class="dialogBar"><h2>대전에서 나갈까요?</h2><button class="closeDialog" aria-label="닫기">×</button></div><p id="leaveText"></p><div class="duo"><button class="secondary closeDialog">계속하기</button><button id="leaveConfirm" class="primary">나가기</button></div></dialog>
+<script type="module" src="./game.js"></script>
+</body></html>
