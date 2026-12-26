@@ -253,3 +253,115 @@ body.hasRoomChat #endOverlay .result{max-height:calc(100dvh - 112px)}
 @media(max-width:735px){.showcase #heroName.longName{font-size:5.75vw}.scientistTools{gap:5px}.scientistTools button,.scientistTools input{font-size:12px;padding:8px}}
 
 .brand .edition{font:700 11px/1 system-ui,sans-serif;color:#a2e0dc;letter-spacing:.065em;padding:4px 6px;border:1px solid #7ac8c344;border-radius:4px;background:#173e4b52}@media(max-width:520px){.brand .edition{display:none}}
+
+/* Computer play, research library and equipment */
+#bookBtn,#rangeBtn{color:#97eadf;border-color:#458787;background:#102c36}
+#rangeBtn,#observe{display:flex;width:100%;justify-content:center;margin-top:8px;min-height:36px}
+#observe{color:#b4c9de}
+#observe:hover,#rangeBtn:hover,#bookBtn:hover{background:#1b4150}
+#top .topside{gap:4px}
+#battleField .mapWrap{right:14px;left:auto;bottom:12px;pointer-events:auto}
+#mapMode{display:flex;gap:1px}
+#mapMode button{flex:1;background:#122637;font-size:11px;padding:4px;color:#c9e5ee}
+#mapMode button:hover,.labButtons button:hover,#pings .active{background:#234757}
+#battleField #focusBox{right:auto;left:14px;bottom:12px}
+#battleField #boons{top:73px}
+.telemetry{position:absolute;top:13px;left:14px;z-index:2;display:flex;align-items:flex-start;flex-direction:column;gap:3px;color:#bbffee;font-size:12px;font-variant-numeric:tabular-nums}
+.telemetry>*{padding:5px 10px;border-radius:5px;background:#061221da}
+#scoreBtn{color:#ffe0a0;font-size:13px;border:1px solid #977b535e}
+#scoreBtn:hover{border-color:#f6cc83}
+#battleKeys{font-size:15px}
+#battleView #console{grid-template-columns:minmax(192px,1fr) minmax(274px,1.25fr) minmax(314px,1.2fr);gap:clamp(8px,1.7vw,30px)}
+#gearArea{display:grid;gap:5px;min-width:0}
+#shopBtn{border-radius:5px;border:1px solid #715f46;color:#f5d396;padding:5px;background:#172231;font-weight:700;font-size:13px}
+#shopBtn.live,#gearBar button.live{background:#134041;color:#abf4df;border-color:#59aea5}
+#gearBar{display:flex;gap:4px}
+#gearBar button{flex:1;min-width:0;overflow:hidden;padding:7px 2px;border-radius:5px;border:1px solid #375271;background:linear-gradient(#22364f,#0c1928);font-size:12px;color:#f8e8c6}
+#gearBar button:nth-child(3){flex:1.35}
+#gearBar button:nth-child(4){color:#ffa3a0}
+#gearBar button:nth-child(5){color:#95dcff}
+#gearBar button:nth-child(6){color:#9deebd}
+#gearBar button.empty{background:#0b1724;color:#93a3bc}
+#gearBar b,#gearBar small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gearBar small{font-size:11px;margin-bottom:4px}
+#gearBar button:hover,#shopBtn:hover{border-color:#ffda8a}
+#board,#recap,#pings,#range{position:absolute;z-index:4;box-shadow:0 14px 44px #0007;color:#e4f1fe;background:linear-gradient(146deg,#10263af5,#071323f7);border:1px solid #50657b;border-radius:9px;line-height:1.55;padding:13px}
+#board{top:50%;left:50%;transform:translate(-50%,-50%);width:min(880px,93%);max-height:82%;overflow:auto;pointer-events:none}
+#endOverlay .result{width:min(1120px,96vw);padding:18px 24px}
+#endOverlay #teamRoster{display:block;overflow:auto;margin:14px auto}
+.stats{width:100%;white-space:nowrap;border-collapse:collapse;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.stats th{color:#e7c88c;font-size:12px;font-weight:600;padding:8px}
+.stats td{padding:6px 8px;border-top:1px solid #c0d8ee16}
+.stats td:first-child{text-align:left;border-left:3px solid var(--t);color:var(--t)}
+.stats small{color:#a9bbcf;display:inline-block;max-width:85px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.stats .artTile{width:28px;height:28px;border-radius:4px;display:inline-block;vertical-align:middle;margin-right:6px}
+.stats tr.mine{background:#e8cca01a}
+#recap{left:14px;top:105px;width:260px;font-size:13px;max-height:58%;overflow:auto}
+#recap div{border-top:1px solid #44607899;margin-top:6px;padding:7px 0 1px}
+#recap b{color:#ffb099}
+#recap small,#range small,#pings small{display:block;font-size:11px;color:#b4cbe1}
+#pings{right:calc(clamp(150px,15.5vw,254px) + 24px);bottom:20px;display:grid;gap:5px;grid-template-columns:1fr 1fr;font-size:13px}
+#pings strong,#pings small{grid-column:span 2}
+#pings button,.labButtons button,.presets button{background:#12293e;color:#cfe8ee;padding:6px;border:1px solid #344b61;border-radius:5px;font-size:12px}
+#pings button.active,.presets button.active,#shelf button.active{border-color:#80e0cd;background:#163c43;color:#a2f6df}
+#range{left:14px;top:93px;width:210px;font-size:12px;max-height:calc(100% - 192px);overflow:auto}
+#range label,.graphicGrid label{display:flex;justify-content:space-between;align-items:center;margin:5px 0;gap:8px}
+#range input,#gfxBody input{width:16px;height:16px;accent-color:#56d4b0}
+#range label:has(input){justify-content:start}
+#range select,.graphicGrid select{color:#fff;padding:5px 7px;background:#0a1723;border:1px solid #3c5c73;border-radius:5px}
+#range b,#range strong{color:#8ff1d5;font-size:14px}
+#measure{border-block:1px solid #37526b;padding:7px 0;margin:6px 0}
+.labButtons{display:grid;gap:5px;grid-template-columns:1fr 1fr}
+.labButtons button{font-size:11px;padding:4px 2px}
+#range:where(:not([hidden]))~#boons{left:238px}
+dialog.vDialog{width:min(960px,95vw);color:#e7f1fb;padding:24px;background:linear-gradient(140deg,#172c43,#0b1422 64%);border:1px solid #73654e;overflow:auto;max-height:94dvh;overscroll-behavior:contain}
+.vDialog .dialogBar{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.vDialog .dialogBar h2{font-size:21px;flex:1}
+.vDialog small{font-size:12px;color:#acc1d4}
+#money,.market b,.reading h3,.keyList dt{color:#f6d79c}
+#money{font-size:18px}
+#shopIntro,.identity{display:flex;align-items:center;gap:12px}
+#shopIntro{padding:10px 14px;background:#091624;border-radius:7px;font-size:14px}
+#shopIntro div{flex:1}
+#shopIntro strong{color:#81e2cd;font-size:13px}
+.market small,.reading small,#shelf small{display:block;font-weight:400;margin-top:3px}
+#shopIntro .artTile,.identity .artTile,#shelf .artTile{display:block;flex:none;width:44px;height:44px;border-radius:6px}
+.market h3{font-size:14px;margin:12px 0 6px}
+.market h3 small{display:inline;margin-left:8px}
+.marketRow{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.marketRow.pots{grid-template-columns:repeat(3,1fr)}
+button.lot{display:block;background:linear-gradient(150deg,#223a50,#102134);padding:9px 10px;border:1px solid #345370;border-radius:6px;line-height:1.45;text-align:left;color:#eef6ff;font-size:13px;min-width:0}
+.lot b{display:block;color:#f1f6ff}
+.lot small{min-height:1.65em}
+.lot span{color:#eec980;font-weight:650}
+.lot em{font-size:11px;font-style:normal;float:right;color:#95e9d4}
+.marketRow.chips .lot{border-color:#376763;background:linear-gradient(150deg,#16373f,#102134)}
+.marketRow button.lot:hover,.marketRow button.lot.chosen{border-color:#ffe39c;background:#344553}
+#purchase{position:sticky;bottom:0;background:#0b1928;box-shadow:0 -5px 20px #05111d40;border-top:1px solid #816a46;display:flex;align-items:center;justify-content:space-between;gap:12px;line-height:1.5;font-size:13px;min-height:72px;margin-top:12px;padding:10px 12px}
+#buyNow{min-width:118px;min-height:38px}
+#tradeMsg{min-height:16px;color:#9bf3d7;text-align:right;font-size:12px}
+.keyList{display:grid;grid-template-columns:190px 1fr;line-height:1.6;margin:0;font-size:14px}
+.keyList dt,.keyList dd{padding:8px 14px;margin:0;border-top:1px solid #304459}
+.reading{font-size:15px;line-height:1.7;color:#ccdfef}
+.reading h3{font-size:17px;margin:18px 0 6px}
+.reading h2,.reading p{margin:6px 0 14px}
+.reading a{color:#86e5d4;text-decoration:underline}
+.reading b{font-size:14px;color:#9ee6db}
+.library{display:grid;grid-template-columns:212px 1fr;gap:24px;height:min(68vh,630px)}
+.library>div,.library article{overflow:auto;padding-right:10px;scrollbar-color:#3f687b #0d1a2b}
+.identity .artTile{width:96px;height:96px}
+#shelf button{display:flex;padding:6px;gap:10px;width:100%;align-items:center;text-align:left;color:#d5e4f4;background:#112337;border:1px solid #233d53;border-radius:6px;margin:4px 0}
+#shelf button:hover{background:#264456}
+#lookup{position:sticky;top:0;width:100%;padding:9px;background:#071422;color:#eee;border:1px solid #495d72;border-radius:6px}
+dialog#graphics{width:min(620px,92vw)}
+.presets,.graphicGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.graphicGrid{grid-template-columns:1fr 1fr;margin:15px 0;font-size:14px;gap:8px 22px}
+#gfxBody p{font-size:13px;line-height:1.65;color:#bdd2e4}
+@media(max-width:1100px){#top .quiet{font-size:12px;padding:5px}#top .brand{font-size:15px}.stats{font-size:11px}.stats td,.stats th{padding:5px 4px}#battleField #score{width:46%}.telemetry{left:5px}.battleTools{right:5px}.marketRow{gap:3px}button.lot{padding:7px}.lot small{font-size:11px}}
+@media(max-width:865px){#top{height:auto;flex-wrap:wrap;padding:8px}.topside{flex-wrap:wrap}#battleView #console{grid-template-columns:1fr 1fr}#gearArea{grid-column:span 2;display:flex;align-items:center;gap:6px}#gearBar{flex:1}#gearBar button{padding:2px;font-size:10px}.marketRow,.marketRow.pots{grid-template-columns:repeat(2,1fr)}#purchase{position:static}.library{grid-template-columns:145px 1fr;gap:10px}.keyList{grid-template-columns:28% 1fr}.graphicGrid{grid-template-columns:1fr}#battleField #score{top:48px}#board{pointer-events:auto}#range{width:168px}#mapMode button{font-size:10px}}
+@media(max-height:780px){dialog.vDialog{padding:14px 20px}button.lot{padding:5px 8px}.market h3{margin:7px 0 3px}.lot small{margin:0}.vDialog .dialogBar{margin-bottom:8px}#shopIntro{padding:6px 12px}#purchase{margin-top:8px;min-height:58px}#range{top:75px;max-height:calc(100% - 164px)}}
+
+
+#moduleShow{max-width:48%;padding:7px 11px;border-color:#4b7a88;color:#abf2de;font-size:13px}
+#battleField #range:not([hidden])~#boons{left:228px}
+#gearArea button:focus-visible,#mapMode button:focus-visible,.vDialog button:focus-visible{outline:2px solid #80f2df}

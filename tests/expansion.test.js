@@ -84,7 +84,7 @@ test('196 skill casts each produce a synchronized effect with the correct energy
  }
  assert.equal(n,196);
 });
-test('host owns map selection, all eight clients receive the same monsters and pickups',()=>{
+test('host owns map selection, all eight clients receive only visible monsters and pickups',()=>{
  const r=new RoomSession('GAME23');
  const clients=Array.from({length:8},()=>({out:{},send(raw){const o=JSON.parse(raw);this.out[o.type]=o}}));
  const send=(i,d)=>r.message(clients[i],JSON.stringify(d));
@@ -97,8 +97,8 @@ test('host owns map selection, all eight clients receive the same monsters and p
   send(0,{type:'map',map:'bridge'});const player=r.game.players[0],pot=r.game.pickups[0];
   near(player,pot);player.hp=100;r.step();assert.ok(pot.ready>0);
   for(const c of clients){
-   const g=c.out.game.state;assert.equal(g.map,'rift');assert.equal(g.beasts.length,4);assert.equal(g.pickups[0].ready,pot.ready);
-   assert.deepEqual(g,clients[0].out.game.state);assert.ok(g.players.every(p=>!p.bot&&!p.token));
+   const g=c.out.game.state;assert.equal(g.map,'rift');assert.equal(r.game.beasts.length,4);const visible=o=>g.vision.some(v=>Math.hypot(o.x-v.x,o.y-v.y)<=v.r);assert.ok(g.beasts.every(visible));assert.equal(g.pickups[0].ready,visible(pot)?pot.ready:1e9);
+   assert.deepEqual(g.board,clients[0].out.game.state.board);assert.ok(g.players.every(p=>!p.bot&&!p.token));
   }
   r.game.winner=0;r.step();send(0,{type:'rematch'});send(0,{type:'map',map:'bridge'});send(0,{type:'start'});
   assert.equal(r.game.beasts.length,0);assert.ok(r.game.pickups.every(v=>!v.ready));

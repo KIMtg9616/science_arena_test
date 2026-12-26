@@ -51,7 +51,7 @@ for (const creature of ['shell','drake']) test('Click '+creature+' then Space or
  const mockCanvas=c=>new Proxy({canvas:c,createRadialGradient(){return {addColorStop:noop}},createLinearGradient(){return {addColorStop:noop}}},{get:(obj,k)=>k in obj?obj[k]:noop});
  for(const el of [arena,get('mini')])el.getContext=()=>mockCanvas(el);
  const code=fs.readFileSync(new URL('../public/game.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
- new Script(code).runInNewContext({...art,...engine,Painter:class extends art.Painter{constructor(...args){super(...args);arena.scene=this}},ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
+ new Script(code).runInNewContext({...art,...engine,...await import('../public/catalog.js'),Painter:class extends art.Painter{constructor(...args){super(...args);arena.scene=this}},ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
  get('create').click();client.onopen();client.receive({type:'welcome',id:'tester',code:'GAME23',token:'test'});
  const g=engine.makeGame([{id:'tester',hero:'tesla',name:'연구원',team:0}],2,'rift'),p=g.players[0];
  Object.assign(p,{level:6,energy:180,x:1920,y:1080});
@@ -74,7 +74,7 @@ for (const creature of ['shell','drake']) test('Click '+creature+' then Space or
  assert.deepEqual(last(),{type:'target',target:monster.id});
  // The first two commands run before there is a single server round trip.
  key('Space',' ');verify();
- get('attack').click();verify();
+ key('Space',' ');verify();
  // Text entry is a UI-only action while the existing Space target remains locked.
  const beforeChat=client.messages.length;
  key('Enter');assert.equal(get('chatPanel').hidden,false);assert.equal(get('chatInput').focused,true);
@@ -101,7 +101,7 @@ for (const creature of ['shell','drake']) test('Click '+creature+' then Space or
  assert.match(get('focusBox').innerHTML,new RegExp(engine.EFFECTS[creature].name));
  const until=client.messages.length;
  key('KeyS');assert.equal(last().type,'stop');
- key('Space',' ');get('attack').click();
+ key('Space',' ');key('Space',' ');
  assert.equal(client.messages.length,until+1,'stop clears the intent immediately');
  engine.command(g,p.id,last());publish();
  assert.ok(get('focusBox').hidden);
@@ -111,7 +111,7 @@ for (const creature of ['shell','drake']) test('Click '+creature+' then Space or
  monster.hp=1;p.atkCd=0;engine.tick(g);publish();
  assert.equal(monster.hp,0);
  const end=client.messages.length;
- key('Space',' ');get('attack').click();
+ key('Space',' ');key('Space',' ');
  assert.equal(client.messages.length,end,'Space never chooses a new enemy after a kill');
  assert.ok(get('focusBox').hidden);
 });

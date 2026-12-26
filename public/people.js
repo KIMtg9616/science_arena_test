@@ -1,3 +1,4 @@
+import {CHIPS} from './catalog.js';
 import {heroById} from './engine.js';
 // Face contours are local to one of the four supplied atlases. The coordinates
 // are in image pixels, relative to each cell. Each rig stands at its foot pivot.
@@ -1011,14 +1012,15 @@ function drawHawking(c,m,x,y,scale,t,walking,age,face,sheet){
  c.restore()
 }
 
-export function drawFieldUnit(c,id,x,y,scale,t=0,walking=false,age=2,face=1,images){
+export function drawFieldUnit(c,id,x,y,scale,t=0,walking=false,age=2,face=1,images,action=-1){
  const m=models.get(id);
- if(m)drawResearcher(c,id,x,y,scale,t,walking,age,face,images[m.atlas])
+ if(m)drawResearcher(c,id,x,y,scale,t,walking,age,face,images[m.atlas],action)
 }
-export function drawResearcher(c,id,x,y,scale,t=0,walking=false,age=2,face=1,sheet){
+export function drawResearcher(c,id,x,y,scale,t=0,walking=false,age=2,face=1,sheet,action=-1){
  const m=models.get(id);if(!m||!sheet?.naturalWidth)return;
  if(m.seated){drawHawking(c,m,x,y,scale,t,walking,age,face,sheet);return}
  const B=brush(c),p=poseAt(t,walking,age);
+ gesture(p,id,age,action);
  c.save();c.translate(x,y);c.scale((face===-1?-1:1)*scale,scale);
  c.lineCap='round';c.lineJoin='round';
  B.oval(0,1,27,5,'#0306146f');
@@ -1058,4 +1060,26 @@ export function drawModelCard(canvas,id,action='walk',t=0,images,bg){
  const px=(.5+.21*v)*w-(walk?0:10*s);
  drawFieldUnit(c,id,px,h*.87,s,t,walk?clamp(Math.abs(Math.cos(t*1.11))*2):0,attack?u-.27:2,dir,images);
  c.restore()
+}
+
+// Change wrist paths in joint space, leaving the source face, coat and hand tools intact.
+function gesture(p,id,age,action){
+ if(!p.attack)return;
+ const shot=CHIPS[id].shot,j=heroById(id).theme,phase=Math.min(1,age/.4);
+ const arc=Math.sin(phase*Math.PI),a=p.attack;
+ const [angle,sweep,brace]=({
+  fall:[-.35,1.8,2],seed:[-.55,1.6,1],arc:[-.22,.3,2],lens:[-.1,-.6,0],
+  grid:[.02,-1.5,1],stone:[.48,1.9,0],ray:[0,.08,2],wave:[-.25,1,1],
+  flame:[.14,-.5,1],leaf:[-.28,-1.8,0],cell:[-.24,1.3,2],pair:[-.54,.75,2],
+  vapor:[-.63,1.2,1],helix:[-.19,1.87,2],spiral:[-.08,-1.3,0],orbit:[-.07,-1.6,2],pulse:[.07,.98,1]
+ })[shot]||[0,.5,1];
+ const theta=angle+sweep*(phase-.45)+Math.cos(j*1.33)*.17+([-.05,-.26,.23,-.79][action]||0)*arc;
+ const reach=31+6*arc-3*Math.sin(j*.92+phase*3),r=p.far;
+ for(const arm of [r,p.near]){
+  const far=arm===r,ang=far?theta:[2.28,1.12,.09][brace]+.3*Math.cos(j+phase*5)-(action===3?1.1:0);
+  const length=far?reach:brace===2?35:28;
+  arm.wrist[0]+=a*(arm.shoulder[0]+Math.cos(ang)*length-arm.wrist[0]);
+  arm.wrist[1]+=a*(arm.shoulder[1]+Math.sin(ang)*length-arm.wrist[1]);
+  arm.elbow=joint(arm.shoulder,arm.wrist,21,far?-.95:-.68)
+ }
 }

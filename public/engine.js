@@ -1,3 +1,5 @@
+import {CHIPS,BOOST,initKit,trade,bonuses,PINGS} from './catalog.js';
+import {HOME,terrain,home,place,bound,walk,sight,sees,blocked,stopAtWall} from './terrain.js';
 import {discoveries} from './discoveries.js';
 import {originals,expansion} from './research.js';
 /* Science Arena — shared deterministic-style rules (authoritative on the server).
@@ -65,6 +67,18 @@ export const HEROES=[
  })[h.id]?.[i];
  return {...s,...SKILL_RULES[i],mode,desc:s.tip||tip||desc,principle:s.principle||principles[i],width:mode==='line'?31:undefined,arc:mode==='cone'?Math.PI*.48:undefined};
 })};});
+for(const h of HEROES){
+ const profile=CHIPS[h.id];
+ h.skills[0].desc+=' · '+bonuses[profile.q];
+ h.skills[0].behavior=profile.q;
+ h.atkPeriod=['arc','seed','pulse','pair'].includes(profile.shot)?.8:['stone','lens','flame'].includes(profile.shot)?1:.9;
+ for(const it of profile.items)it.principle=h.science+'에서 착안한 게임 효과입니다. '+(h.id==='mendeleev'&&it.index===2?'수소와 산소가 섞여 점화되는 상황을 단순화했습니다.':it.desc);
+}
+export function activeSkills(p){
+ const h=heroById(p.hero);
+ if(!(p.w>=0))return h.skills;
+ const skills=h.skills.slice();skills[1]=CHIPS[h.id].items[p.w]||skills[1];return skills;
+}
 export const heroById=id=>HEROES.find(h=>h.id===id)||HEROES[0];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const alive=o=>o&&o.hp>0;
@@ -87,7 +101,7 @@ export const PLAYFIELDS = [
 for(const m of PLAYFIELDS){
  m.routes=m.paths.map(points=>points.map(([x,y])=>({x:Math.round(x*m.w),y:Math.round(y*m.h)})));
  m.rect=m.zone.map((v,i)=>Math.round(v*(i%2?m.h:m.w)));
- m.bases=[m.routes[0][0],m.routes[0].at(-1)];
+ terrain(m);m.bases=[m.routes[0][0],m.routes[0].at(-1)];
 }
 export const fieldById=id=>PLAYFIELDS.find(m=>m.id===id)||PLAYFIELDS[1];
 export const EFFECTS={
@@ -97,21 +111,8 @@ export const EFFECTS={
  shell:{name:'수정 파수꾼',hint:'처치 시 보호막 360 · 18초, 85 XP',color:'#c798ff',icon:14},
  drake:{name:'화염 비룡',hint:'처치 시 피해 +25% · 25초, 140 XP',color:'#ff8959',icon:15}
 };
-function bindPoint(m,x,y){
- const [x0,y0,x1,y1]=m.rect;
- x=clamp(x,x0,x1);
- const f=m.routes.length===1?0:Math.max(0,1-Math.min(x,m.w-x)/(m.w*.29));
- const border=(m.h/2-y0)*f*.72;
- y=clamp(y,y0+border,y1-border);
- if(m.id==='grove'){
-  for(const [u,v] of [[.31,.65],[.69,.35]]){
-   const cx=u*m.w,cy=v*m.h,dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy);
-   if(d<110){x=cx+(d<.01?110:110*dx/d);y=cy+(d<.01?0:110*dy/d)}
-  }
- }
- return {x,y};
-}
-function bindUnit(g,a){Object.assign(a,bindPoint(g.field,a.x,a.y))}
+function bindPoint(m,x,y){return bound(m,x,y)}
+function bindUnit(g,a){Object.assign(a,place(g,a,a.x,a.y))}
 function routeOf(g,a){return g.field.routes[a.lane]||g.field.routes[0]}
 function mirrored(t,path,i){return path[t?path.length-1-i:i]}
 function lanePoint(g,a){
@@ -125,7 +126,7 @@ function lanePoint(g,a){
  return mirrored(a.team,path,index);
 }
 function baseSpot(g,t,i){
- const b=g.field.bases[t];return {x:b.x+(t?-1:1)*(94+(i%2)*69),y:b.y+(i-1.5)*75};
+ const b=g.field.bases[t];return {x:b.x+(t?-1:1)*(54+(i%2)*80),y:b.y+(i-1.5)*64};
 }
 function neutralBeast(m,entry,i){
  const [type,u,v]=entry,tough=type==='drake',x=m.w*u,y=m.h*v,maxHp=tough?1280:780;
@@ -133,7 +134,7 @@ function neutralBeast(m,entry,i){
 }
 export function makeGame(seats=[],seed=Date.now(),mapId='grove'){
  const field=fieldById(mapId);
- const g={time:0,field,map:field.id,players:[],structures:[],bots:[],fx:[],events:[],kills:[0,0],winner:null,reason:'',nextWave:.5,nextRobot:0,seq:0,seed,
+ const g={time:0,pings:[],scans:[],pulses:[],field,map:field.id,players:[],structures:[],bots:[],fx:[],events:[],kills:[0,0],winner:null,reason:'',nextWave:.5,nextRobot:0,seq:0,seed,
   pickups:field.pickups.map(([type,x,y],i)=>({id:'pot-'+i,kind:'potion',type,x:Math.round(x*field.w),y:Math.round(y*field.h),ready:0})),
   beasts:field.camps.map((spec,i)=>neutralBeast(field,spec,i))};
  for(let t=0;t<2;t++){
@@ -147,12 +148,15 @@ export function makeGame(seats=[],seed=Date.now(),mapId='grove'){
   }
   list.forEach((p,i)=>{
    const h=heroById(p.hero),lane=field.routes.length===3?[1,0,2,1][i]:i%field.routes.length;
-   g.players.push({id:p.id,name:p.name,team:t,hero:h.id,bot:!!p.bot,seat:i,lane,step:1,...baseSpot(g,t,i),hp:h.hp,maxHp:h.hp,shield:0,shieldUntil:0,slowUntil:0,speedUntil:0,powerUntil:0,respawn:0,cd:[0,0,0,0],atkCd:0,move:null,target:null,kills:0,deaths:0,level:1,xp:0,energy:0,maxEnergy:ENERGY_CAP,robotKills:0,robotAssists:0,beastKills:0,face:t?-1:1});
+   g.players.push({...initKit(),id:p.id,name:p.name,team:t,hero:h.id,bot:!!p.bot,seat:i,lane,step:1,...baseSpot(g,t,i),hp:h.hp,maxHp:h.hp,shield:0,shieldUntil:0,slowUntil:0,speedUntil:0,powerUntil:0,respawn:0,cd:[0,0,0,0],atkCd:0,move:null,target:null,kills:0,deaths:0,level:1,xp:0,energy:0,maxEnergy:ENERGY_CAP,robotKills:0,robotAssists:0,beastKills:0,face:t?-1:1});
   });
-  g.structures.push({id:'core-'+t,kind:'core',team:t,...field.bases[t],hp:2900,maxHp:2900,atkCd:0,range:218,atk:76});
-  field.routes.forEach((path,lane)=>{
-   const hp=[0,1650,1300,1150][field.routes.length];
-   g.structures.push({id:'tower-'+t+'-'+lane,kind:'tower',lane,team:t,...mirrored(t,path,path.length===5?1:2),hp,maxHp:hp,atkCd:0,range:245,atk:96});
+  const b=field.bases[t],dir=t?-1:1;
+  g.structures.push({id:'core-'+t,kind:'core',team:t,x:b.x+dir*276,y:b.y,hp:2900,maxHp:2900,atkCd:0,range:218,atk:76});
+  const positions=field.id==='bridge' ? [.343,.287,.231].map(x=>[x,.50,0]):
+    field.id==='grove'?[[.296,.193,0],[.296,.807,1],[.218,.50,2]]:[[.318,.149,0],[.321,.5,1],[.318,.851,2]];
+  positions.forEach(([x,y,lane],k)=>{
+   const tier=field.id==='bridge'?k:field.id==='grove'&&k===2?1:0,hp=1050+210*tier;
+   g.structures.push({id:'tower-'+t+'-'+k,kind:'tower',lane,team:t,tier,x:Math.round(field.w*(t?1-x:x)),y:Math.round(field.h*y),hp,maxHp:hp,atkCd:0,range:215,atk:86});
   });
  }
  notice(g,'적 로봇을 선택해 레벨을 높이세요.  ·  기지에서 에너지 급속 충전');
@@ -163,9 +167,38 @@ function visual(g,kind,from,to,text='',r=0,extra={}){
  g.fx.push({id:++g.seq,kind,x:Math.round(from.x),y:Math.round(from.y),tx:Math.round(to.x),ty:Math.round(to.y),text,r,t:g.time,team:from.team,source:from.id,hero:from.hero,...extra});if(g.fx.length>110)g.fx.shift()
 }
 function objects(g){return [...g.players,...g.bots,...g.structures,...g.beasts]}
-function protectedCore(g,q){return q.kind==='core'&&g.structures.some(s=>s.kind==='tower'&&s.team===q.team&&alive(s))}
+export function protectedCore(g,q){return (q.kind==='core'||q.tier>0)&&g.structures.some(s=>s.kind==='tower'&&s.team===q.team&&alive(s)&&(q.kind==='core'||s.tier<q.tier))}
+export function canShop(g,p){return !!p&&alive(p)&&!p.recall&&(g.lab||dist(p,(g.field||fieldById(g.map)).bases[p.team])<=HOME)}
+function enemyHome(g,p){return !g.lab&&p.hero&&dist(p,(g.field||fieldById(g.map)).bases[p.team])<=HOME}
+function money(g,p,value){if(p?.hero&&!g.lab){p.rp+=value;p.earned+=value}}
+function reveal(p){p.invuln=0;p.veil=0;p.recall=0}
+function nameOf(o){return o.hero?heroById(o.hero).name+' · '+o.name:({tower:'방어탑',core:'핵심 결정',robot:'실험 로봇',dummy:'마네킹'})[o.kind]||EFFECTS[o.type]?.name||'환경'}
+function push(g,a,pt,force){
+ if(!a.hero&&!a.dummy)return;
+ const d=dist(a,pt)||1,f=force<0?Math.max(force,-d):force;
+ const dst=stopAtWall(g,a,{x:a.x+f*(a.x-pt.x)/d,y:a.y+f*(a.y-pt.y)/d});
+ Object.assign(a,place(g,a,dst.x,dst.y))
+}
+function drink(g,p,i){
+ if(!Number.isInteger(i)||!p.bag[i]||p.recall)return false;
+ if(i===0){
+  if(p.hp>=p.maxHp)return false;
+  p.hp=Math.min(p.maxHp,p.hp+Math.round(p.maxHp*.25));
+ }else if(i===1){
+  if(p.energy>=ENERGY_CAP)return false;
+  p.energy=Math.min(ENERGY_CAP,p.energy+54);
+ }else if(i===2&&p.swift<=g.time)p.swift=round(g.time+8);
+ else return false;
+ p.bag[i]--;p.rev++;visual(g,'summon',p,p,['HP 회복','EN 회복','질주'][i],60);return true;
+}
+function visibleTo(g,a,q){
+ if(g.lab||g.sample||!g.field||a.team===q.team||q.kind==='core'||q.kind==='tower'||a.kind==='beast')return true;
+ if(!a.hero&&!(q.veil>g.time))return true;
+ return sees(g.eyes?.[a.team]||sight(g,a.team),q,g.time)
+}
 function attackable(g,a,q){
- if(!alive(q)||a.team===q.team||protectedCore(g,q))return false;
+ if(g.lab&&(q?.kind==='core'||q?.kind==='tower'))return false;
+ if(!alive(q)||a.team===q.team||protectedCore(g,q)||q.invuln>g.time||enemyHome(g,q))return false;
  if(a.kind==='beast')return !!q.hero;
  if(q.kind==='beast')return !!a.hero;
  return true;
@@ -174,19 +207,19 @@ function nearest(g,a,range=Infinity,predicate=()=>true){
  let best=null,d=range;
  for(const q of objects(g)){
   if(q===a||!attackable(g,a,q)||q.kind==='beast'&&q.foe!==a.id||!predicate(q))continue;
-  const z=dist(a,q);if(z<=d){best=q;d=z}
+  const z=dist(a,q);if(z<=d&&visibleTo(g,a,q)){best=q;d=z}
  }
  return best;
 }
 function target(g,a,id,range=Infinity){
  if(!id)return null;
- const q=objects(g).find(o=>o.id===id);return attackable(g,a,q)&&dist(a,q)<=range?q:null;
+ const q=objects(g).find(o=>o.id===id);return attackable(g,a,q)&&dist(a,q)<=range&&visibleTo(g,a,q)?q:null;
 }
 function gain(g,p,n){
  if(!p||!p.hero||p.level>=MAX_LEVEL)return;
  p.xp+=n;
  while(p.level<MAX_LEVEL&&p.xp>=xpRequired(p.level)){
-  p.xp-=xpRequired(p.level);p.level++;p.maxHp+=70;p.hp=Math.min(p.maxHp,p.hp+70);
+  p.xp-=xpRequired(p.level);p.level++;p.maxHp+=70;if(alive(p))p.hp=Math.min(p.maxHp,p.hp+70);
   const unlocked=SKILL_RULES.find(s=>s.unlockLevel===p.level);
   notice(g,p.name+' Lv.'+p.level+(unlocked?' · '+unlocked.key+' 스킬 해금!':' 레벨 상승!'));
   visual(g,'level',p,p,'Lv.'+p.level+(unlocked?' '+unlocked.key+' 해금':''),46);
@@ -203,7 +236,7 @@ function rewardRobot(g,attacker,robot){
   const before=p.energy;
   p.energy=Math.min(ENERGY_CAP,p.energy+amount);
   if(p.energy===ENERGY_CAP)p.remainder=0;
-  if(lastHit)p.robotKills++;else p.robotAssists++;
+  if(lastHit){p.robotKills++;money(g,p,robot.siege?20:10)}else p.robotAssists++;
   if(p.energy>before)visual(g,'energy',p,p,'+'+(p.energy-before)+' EN');
   gain(g,p,lastHit?ROBOT_REWARD.killXp:ROBOT_REWARD.nearXp);
  }
@@ -214,8 +247,8 @@ export function skillStatus(g,p,i){
  if(!alive(p))return 'dead';
  const rule=SKILL_RULES[i];
  if(p.level<rule.unlockLevel)return 'locked';
- if(p.cd[i]>g.time)return 'cooldown';
- if(p.energy<rule.energyCost)return 'energy';
+ if(p.cd[i]>g.time&&!g.training?.freeCd)return 'cooldown';
+ if(p.energy<rule.energyCost&&!g.training?.freeEnergy)return 'energy';
  return 'ready';
 }
 export function skillFeedback(g,p,i){
@@ -228,31 +261,51 @@ export function skillFeedback(g,p,i){
  return '스킬 사거리, 조준 대상 또는 회복 가능한 아군을 확인하세요.';
 }
 
-function hurt(g,a,q,amt,kind='hit',noRay=false){
+function hurt(g,a,q,amt,kind='hit',noRay=false,ability=''){
  if(g.winner!==null||!attackable(g,a,q))return false;
  const vulnerability=g.time>=300&&(q.kind==='tower'||q.kind==='core')?1.5:1;
- amt=Math.max(1,Math.round(amt*vulnerability*(a.powerUntil>g.time?1.25:1)));
+ if(['hit','robot','tower','claw'].includes(kind)&&blocked(g,a,q))return false;
+ const bonus=1+(BOOST[a.gear?.[0]]||0)/100,defense=1-(BOOST[q.gear?.[1]]||0)/100;
+ amt=Math.max(1,Math.round(amt*vulnerability*(a.powerUntil>g.time?1.25:1)*bonus*defense*(kind==='hit'&&a.fury>g.time?1.2:1)));
  const absorbed=Math.min(q.shield||0,amt);
  if(absorbed)q.shield-=absorbed;
- q.hp=Math.max(0,q.hp-(amt-absorbed));
+ const dealt=Math.min(q.hp,amt-absorbed);
+ q.hp=Math.max(0,q.hp-dealt);
+ if(q.hero){if(q.recall)visual(g,'summon',q,q,'귀환 중단',38);q.recall=0;q.veil=0;q.taken+=dealt;
+  if(dealt>0){
+   q.log=q.log.filter(r=>g.time-r.t<=12);
+   q.log.push({t:g.time,id:a.id,who:nameOf(a),skill:ability||a.casting||'기본 공격',d:Math.round(dealt)});
+  }
+ }
+ if(a.hero)a.damage+=dealt;
+ if(g.lab&&q.dummy){
+  const t=g.training;
+  if(t.first==null)t.first=g.time;
+  t.total+=dealt;t.last=dealt;t.hits++;t.lastTime=g.time;
+  t.history.unshift([ability||a.casting||'기본 공격',Math.round(dealt)]);t.history.length=Math.min(5,t.history.length);
+  if(t.immortal)q.hp=q.maxHp;else if(!q.hp)q.respawn=g.time+2;
+ }
  if(q.kind==='beast'){q.foe=a.id;q.lastAggro=g.time}
  if(a.hero)a.face=q.x>=a.x?1:-1;
  visual(g,noRay?'splashHit':kind,a,q,absorbed>=amt?'방어':'−'+Math.round(amt-absorbed),0,{victim:q.id});
- if(q.hp>0)return true;
+ if(q.hp>0||q.dummy)return true;
  for(const unit of g.players)if(unit.target===q.id)unit.target=null;
  visual(g,'defeat',q,q,'',q.hero?72:q.kind==='robot'?30:100);
  if(q.hero){
+  q.lastDeath={killer:nameOf(a),rows:q.log};q.log=[];q.streak=0;q.root=q.swift=q.rush=q.fury=q.veil=q.recall=0;
+  const helpers=new Set(q.lastDeath.rows.map(r=>r.id));
+  if(a.team<2)for(const b of g.players)if(b.team===a.team&&b.id!==a.id&&(helpers.has(b.id)||b.supported?.[a.id]>g.time)){b.assists++;money(g,b,30)}
   q.deaths++;q.respawn=g.time+7;q.move=null;q.target=null;q.shield=0;
   q.speedUntil=q.powerUntil=q.shieldUntil=0;
   if(a.team===0||a.team===1)g.kills[a.team]++;
-  if(a.hero){a.kills++;gain(g,a,95)}
-  notice(g,(a.hero?a.name:a.kind==='beast'?EFFECTS[a.type].name:a.kind==='robot'?'로봇':'방어 시설')+'  ›  '+q.name+' 처치');
- }else if(q.kind==='tower'){gain(g,a,65);notice(g,teamName(q.team)+' 방어탑 파괴!')}
+  if(a.hero){a.kills++;a.streak++;gain(g,a,95);money(g,a,80)}
+  notice(g,(a.hero?a.name:a.kind==='beast'?EFFECTS[a.type].name:a.kind==='robot'?'로봇':'방어 시설')+'  ›  '+q.name+' 처치'+(a.streak>=2?' · '+a.streak+'연속 처치!':''));
+ }else if(q.kind==='tower'){gain(g,a,65);for(const b of g.players)if(b.team===a.team)money(g,b,60);notice(g,teamName(q.team)+' 방어탑 파괴!')}
  else if(q.kind==='core'){g.winner=a.team;g.reason='상대 연구소 핵심 시설 파괴';notice(g,teamName(a.team)+' 승리!')}
  else if(q.kind==='robot')rewardRobot(g,a,q);
  else if(q.kind==='beast'){
   q.foe=null;q.respawn=g.time+(q.type==='drake'?60:40);
-  a.beastKills++;gain(g,a,q.type==='drake'?140:85);
+  a.beastKills++;money(g,a,q.type==='drake'?70:35);gain(g,a,q.type==='drake'?140:85);
   if(q.type==='drake')a.powerUntil=Math.max(a.powerUntil,g.time+25);
   else{a.shield=Math.max(360,a.shield);a.shieldUntil=g.time+18}
   visual(g,'boon',a,a,q.type==='drake'?'피해 +25%':'보호막 +360',80,{type:q.type});
@@ -260,29 +313,9 @@ function hurt(g,a,q,amt,kind='hit',noRay=false){
  }
  return true;
 }
-function heal(g,a,q,amount){if(!alive(q)||q.team!==a.team)return false;const n=Math.min(q.maxHp-q.hp,amount);if(n<=0)return false;q.hp+=n;visual(g,'heal',a,q,'+'+Math.round(n));return true}
+function heal(g,a,q,amount){if(!alive(q)||q.team!==a.team)return false;const n=Math.min(q.maxHp-q.hp,amount);if(n<=0)return false;q.hp+=n;if(a.hero){a.healed+=n;if(q!==a){a.supported=a.supported||{};a.supported[q.id]=g.time+8}}visual(g,'heal',a,q,'+'+Math.round(n));return true}
 
-function moveToward(g,a,dest,dt,speed){
- const end=bindPoint(g.field,dest.x,dest.y);
- let dx=end.x-a.x,dy=end.y-a.y,d=Math.hypot(dx,dy);
- if(d<=2)return true;
- // Two ponds block ground travel. Approach the nearest edge and follow a tangent.
- if(g.field.id==='grove'&&a.hero){
-  for(const [cx,cy] of [[.31,.65],[.69,.35]]){
-   const ux=dx/d,uy=dy/d,ox=cx*g.field.w-a.x,oy=cy*g.field.h-a.y;
-   const proj=ox*ux+oy*uy,side=ox*uy-oy*ux,rad=114;
-   if(proj>0&&proj<d&&Math.abs(side)<rad&&Math.hypot(ox,oy)<rad+75){
-    const sign=side>=0?1:-1,sz=Math.hypot(ox,oy)||1,k=sz<rad+5?-.22:.14;
-    dx=(-oy*sign+ox*k)/sz;dy=(ox*sign+oy*k)/sz;
-    const nn=Math.hypot(dx,dy);dx*=d/nn;dy*=d/nn;break;
-   }
-  }
- }
- const step=Math.min(d,speed*dt);
- if(Math.abs(dx)>1)a.face=dx>0?1:-1;
- a.x+=dx/d*step;a.y+=dy/d*step;
- bindUnit(g,a);return d<=step+2;
-}
+function moveToward(g,a,dest,dt,speed){return walk(g,a,dest,dt*speed)}
 // Targeting is computed by the same geometry code for the client reticle, offline play
 // and the authoritative server. Clients submit coordinates / an id, never a hit list.
 export const AIM_NAMES={line:'직선 발사',cone:'부채꼴',area:'범위 지정',dash:'돌진 지점',ally:'아군 지정',enemy:'적 지정',instant:'즉시 시전'};
@@ -295,12 +328,14 @@ export function areaPower(hero,spread){
 }
 export function castPlan(g,p,i,input={}){
  if(!p||!g||!Number.isInteger(i)||i<0||i>3||!input||typeof input!=='object')return null;
- const skill=heroById(p.hero).skills[i],mode=skill.mode,reach=skill.range;
+ if(!g.field)g={...g,field:fieldById(g.map)};
+ const skill=activeSkills(p)[i],mode=skill.mode,reach=skill.range,behavior=skill.mod||skill.behavior;
+ const phase=behavior==='pierce'||p.hero==='schrodinger'&&i===2;
  const plan={mode,reach,spread:100,power:1,radius:0,end:{x:p.x,y:p.y},hits:[],valid:true,reason:''};
  const reject=reason=>Object.assign(plan,{valid:false,reason});
  if(mode==='instant'){
-  plan.radius=skill.kind==='teamheal'?skill.radius:58;
-  if(skill.kind==='teamheal')plan.allies=g.players.filter(a=>alive(a)&&a.team===p.team&&dist(a,p)<=plan.radius);
+  plan.radius=skill.mod||skill.kind==='teamheal'?skill.radius:58;
+  if(skill.mod||skill.kind==='teamheal')plan.allies=g.players.filter(a=>alive(a)&&a.team===p.team&&dist(a,p)<=plan.radius);
   return plan
  }
  const list=objects(g);
@@ -313,6 +348,7 @@ export function castPlan(g,p,i,input={}){
   if(!chosen||!alive(chosen)||(ally?(!chosen.hero||chosen.team!==p.team):!attackable(g,p,chosen)))
    return reject(ally?'회복할 자신 또는 아군을 선택하세요.':'공격할 적을 선택하세요.');
   plan.end={x:chosen.x,y:chosen.y};plan.mark=chosen;
+  if(!ally&&(!visibleTo(g,p,chosen)||blocked(g,p,chosen)))return reject('시야와 장애물을 확인하세요.');
   if(dist(p,chosen)>reach)return reject('사거리 안의 대상을 선택하세요.');
   if(ally&&chosen.hp>=chosen.maxHp)return reject('이미 체력이 가득 찬 아군입니다.');
   plan.hits=[chosen];plan.radius=58;return plan;
@@ -326,17 +362,21 @@ export function castPlan(g,p,i,input={}){
   const ux=dx/d,uy=dy/d;
   plan.angle=Math.atan2(dy,dx);plan.halfWidth=skill.width;plan.arc=skill.arc;
   plan.end={x:p.x+ux*reach,y:p.y+uy*reach};
+  if(!phase&&mode==='line')plan.end=stopAtWall(g,p,plan.end);
   const ranked=[];
   for(const q of list){
    if(!attackable(g,p,q))continue;
    const vx=q.x-p.x,vy=q.y-p.y,dot=vx*ux+vy*uy,side=Math.abs(vx*uy-vy*ux);
-   if(dot<0||Math.hypot(vx,vy)>reach)continue;
+   if(dot<0||Math.hypot(vx,vy)>reach||!phase&&blocked(g,p,q))continue;
+   if(behavior==='fork'&&Math.abs(side-.32*dot)<skill.width*.79){ranked.push({q,along:dot});continue}
    if(mode==='line'?side<=skill.width:Math.atan2(side,dot)<=skill.arc/2)
     ranked.push({q,along:dot});
   }
   ranked.sort((a,b)=>a.along-b.along);
-  plan.hits=ranked.slice(0,mode==='line'?1:ranked.length).map(v=>v.q);
-  if(mode==='line'&&plan.hits.length){
+  const multi=['return','pierce','fork'].includes(behavior);
+  plan.hits=ranked.slice(0,mode==='line'&&!multi?1:ranked.length).map(v=>v.q);
+  plan.split=behavior==='fork';
+  if(mode==='line'&&plan.hits.length&&!multi){
    const q=plan.hits[0];plan.contact={x:q.x,y:q.y};
   }
   plan.radius=mode==='cone'?reach:skill.width;
@@ -344,7 +384,7 @@ export function castPlan(g,p,i,input={}){
  }
  const map=g.field||fieldById(g.map);
  let ratio=d>reach?reach/d:1;
- if(p.hero==='bohr'&&mode==='dash'){
+ if(p.hero==='bohr'&&mode==='dash'&&!skill.mod){
   if(d<12)return reject('도약할 방향을 지정하세요.');
   const jump=clamp(Math.round(d/80),1,3)*80;
   ratio=jump/d;
@@ -361,8 +401,16 @@ export function castPlan(g,p,i,input={}){
  }
  plan.end=end;plan.clamped=dist(raw,end)>3;
  if(mode==='dash'){
+  if(p.root>g.time)return reject('속박 중에는 이동할 수 없습니다.');
+  if(!phase&&!g.sample){
+   if(blocked(g,p,end))return reject('장애물을 넘어갈 수 없습니다.');
+  }
+  if(!g.sample){
+   const safe=place(g,p,end.x,end.y);
+   if(dist(safe,end)>2)return reject('도착 지점이 막혀 있습니다.');
+  }
   if(dist(p,end)<12)return reject('돌진할 지점을 조금 더 멀리 지정하세요.');
-  plan.radius=100;
+  plan.radius=skill.mod?skill.radius:100;
  }else{
   plan.spread=spreadPercent(input.spread);
   plan.radius=Math.round(skill.radius*plan.spread/100);
@@ -415,15 +463,30 @@ export function effectFactor(id,i,plan,q){
 }
 export function cast(g,p,i,input={}){
  if(skillStatus(g,p,i)!=='ready')return false;
- const s=heroById(p.hero).skills[i],plan=castPlan(g,p,i,input);
+ const s=activeSkills(p)[i],plan=castPlan(g,p,i,input);
  if(!plan?.valid)return false;
  const amount=s.amount*(1+.055*(p.level-1))*plan.power;
  const origin={id:p.id,hero:p.hero,team:p.team,x:p.x,y:p.y};
  let used=false;
  // Pay before a possible killing blow so an energy reward cannot overflow first.
- p.energy-=s.energyCost;
+ if(!g.training?.freeEnergy)p.energy-=s.energyCost;
+ p.casting=s.key+' · '+s.name;
+ const mod=s.mod||s.behavior;
+ const after=(time,center,radius,scale,what='echo')=>{
+  g.pulses.push({owner:p.id,time:round(g.time+time),center:{x:center.x,y:center.y},radius,amount:amount*scale,what,ability:p.casting,origin:{x:origin.x,y:origin.y}});
+ };
  try{
-  if(s.kind==='shield'){
+  if(['haste','boost','cloak','ward','charge','cleanse'].includes(mod)){
+   if(mod==='haste')p.rush=g.time+4;
+   if(mod==='boost')p.fury=g.time+5;
+   if(mod==='cloak'){p.target=null;p.veil=g.time+3}
+   for(const mate of plan.allies||[]){
+    if(mod==='ward'){mate.shield=Math.max(mate.shield,amount);mate.shieldUntil=Math.max(g.time+5,mate.shieldUntil);visual(g,'shield',p,mate,'공유 보호',60)}
+    if(mod==='charge')mate.energy=Math.min(ENERGY_CAP,mate.energy+45);
+    if(mod==='cleanse'){mate.slowUntil=mate.root=0;heal(g,p,mate,amount)}
+   }
+   used=true;
+  }else if(s.kind==='shield'){
    p.shield=Math.max(p.shield,amount);p.shieldUntil=Math.max(p.shieldUntil,g.time+6);
    visual(g,'shield',p,p,'방벽',65);used=true;
   }else if(s.kind==='heal'){
@@ -441,23 +504,47 @@ export function cast(g,p,i,input={}){
   }else{
    if(s.kind==='dash'){Object.assign(p,plan.end);p.move=null}
    used=true;
-   if(p.hero==='joliot'&&i===3)(g.echoes??=[]).push({owner:p.id,time:round(g.time+1),center:{...plan.end},radius:plan.radius,amount:amount*.5});
+   if(p.hero==='joliot'&&i===3)(g.echoes??=[]).push({owner:p.id,time:round(g.time+1),ability:p.casting,center:{...plan.end},radius:plan.radius,amount:amount*.5});
    if(p.hero==='anning'&&i===3&&plan.hits.length){
     p.shield=Math.max(p.shield,55*Math.min(3,plan.hits.length));p.shieldUntil=Math.max(p.shieldUntil,g.time+5);
     visual(g,'shield',p,p,'화석층',66);
    }
-   for(const a of plan.hits){
-    hurt(g,p,a,amount*effectFactor(p.hero,i,plan,a),'skill',s.mode==='area'||s.mode==='dash'||s.mode==='cone');
+   if(mod==='lob')after(.6,plan.end,plan.radius,1,'lob');
+   if(mod==='field')for(const delay of [1,2,3])after(delay,plan.end,plan.radius,1,'field');
+   if(mod==='echo')after(.9+(s.mod ? .1 : 0),plan.contact||plan.end,s.mod?plan.radius:58,s.mod ? .75 : .22);
+   if(mod==='return')after(.6,plan.end,s.width,1,'return');
+   if(mod==='scan')g.scans.push({...plan.end,r:plan.radius+120,until:g.time+5,team:p.team});
+   if(mod==='rush')p.rush=g.time+1.6;
+   if(plan.hits.length&&mod==='cleanse')p.slowUntil=0;
+   if(plan.hits.length&&mod==='charge')p.energy=Math.min(ENERGY_CAP,p.energy+5);
+   if(mod==='chain'||mod==='link'){
+    const n=mod==='chain'?3:2;
+    while(plan.hits.length&&plan.hits.length<n){
+     const b=plan.hits[plan.hits.length-1],next=objects(g).filter(v=>attackable(g,p,v)&&!plan.hits.includes(v)&&dist(v,b)<=168&&!blocked(g,b,v)).sort((a,c)=>dist(a,b)-dist(c,b))[0];
+     if(!next)break;
+     visual(g,'chain',{...p,x:b.x,y:b.y},next);plan.hits.push(next);
+    }
+   }
+   for(const [ix,a] of plan.hits.entries()){
+    if(mod==='lob')continue;
+    const factor=mod==='far'||mod==='beam'?1+.25*dist(p,a)/s.range:mod==='burst'&&fraction(plan,a)<.45?1.28:mod==='chain'||mod==='link'?(.67**ix):mod==='pair'?.80:mod==='burn'?.86:1;
+    hurt(g,p,a,amount*factor*effectFactor(p.hero,i,plan,a),'skill',s.mode==='area'||s.mode==='dash'||s.mode==='cone');
+    if(mod==='pair')after(.3,a,39,.27);
+    if(mod==='burn')after(.7,a,64,.32);
+    if(mod==='vortex')push(g,a,plan.end,-84);
+    if(mod==='repel'||mod==='crush')push(g,a,mod==='crush'?origin:plan.end,mod==='crush'?38:92);
+    if(mod==='freeze')a.root=g.time+1.35;
+    if(mod==='slow')a.slowUntil=g.time+3;
     if(!alive(a)||!a.hero)continue;
     if(i===3){
      const step=impulse(p.hero,plan,a);
-     if(step)Object.assign(a,bindPoint(g.field,a.x+step.x,a.y+step.y));
+     if(step)Object.assign(a,place(g,a,a.x+step.x,a.y+step.y));
      if(p.hero==='koppen'&&fraction(plan,a)>=.6)a.slowUntil=Math.max(a.slowUntil,g.time+2.9);
     }
     if(p.hero==='hess'&&i===3){
-     Object.assign(a,bindPoint(g.field,a.x+(a.x>=plan.end.x?70:-70),a.y));
+     Object.assign(a,place(g,a,a.x+(a.x>=plan.end.x?70:-70),a.y));
     }
-    if(s.kind==='aoe')a.slowUntil=Math.max(a.slowUntil,g.time+1.7);
+    if(s.kind==='aoe'&&!s.mod)a.slowUntil=Math.max(a.slowUntil,g.time+1.7);
     if(s.kind==='slow'||s.kind==='pull')a.slowUntil=Math.max(a.slowUntil,g.time+3);
     if(s.kind==='pull')moveToward(g,a,p,1,90);
    }
@@ -465,21 +552,32 @@ export function cast(g,p,i,input={}){
   return used;
  }finally{
   if(used){
-   p.cd[i]=round(g.time+s.cd);
+   p.invuln=0;p.recall=0;if(mod!=='cloak')p.veil=0;
+   p.cd[i]=g.training?.freeCd?0:round(g.time+s.cd);
    const dest=plan.contact||plan.end;
    if(Math.abs(dest.x-origin.x)>3)p.face=dest.x>origin.x?1:-1;
-   visual(g,'cast',origin,dest,'',plan.radius,{skill:i,style:s.kind,mode:s.mode,arc:s.arc,miss:s.mode==='line'&&!plan.hits.length});
-  }else p.energy=Math.min(ENERGY_CAP,p.energy+s.energyCost);
+   visual(g,'cast',origin,dest,'',plan.radius,{skill:i,mod,style:s.kind,mode:s.mode,arc:s.arc,miss:s.mode==='line'&&!plan.hits.length});
+  }else if(!g.training?.freeEnergy)p.energy=Math.min(ENERGY_CAP,p.energy+s.energyCost);
+  delete p.casting;
  }
 }
 export function command(g,id,msg){
  if(!g||g.winner!==null||!msg||typeof msg!=='object')return false;
  const p=g.players.find(p=>p.id===id);if(!p||p.bot||!alive(p))return false;
  switch(msg.type){
-  case 'move': if(!Number.isFinite(msg.x)||!Number.isFinite(msg.y))return false;p.move=bindPoint(g.field,msg.x,msg.y);p.target=null;return true;
-  case 'target': {const q=target(g,p,msg.target);if(!q)return false;p.target=q.id;p.move=null;return true}
+  case 'trade':return canShop(g,p)&&trade(p,msg.slot,msg.n,msg.rev,g.lab);
+  case 'potion':return drink(g,p,msg.i);
+  case 'recall':
+   if(g.lab||p.recall||home(g,p))return false;
+   p.target=null;p.move=null;p.recall=round(g.time+6);p.walking=false;return true;
+  case 'ping':
+   if(!Number.isInteger(msg.i)||!PINGS[msg.i]||!Number.isFinite(msg.x)||!Number.isFinite(msg.y))return false;
+   g.pings.push({team:p.team,by:p.name,i:msg.i,t:g.time,id:++g.seq,x:clamp(msg.x,0,g.field.w),y:clamp(msg.y,0,g.field.h)});
+   if(g.pings.length>24)g.pings.shift();return true;
+  case 'move': if(!Number.isFinite(msg.x)||!Number.isFinite(msg.y))return false;p.recall=0;p.move=bindPoint(g.field,msg.x,msg.y);p.target=null;return true;
+  case 'target': {const q=target(g,p,msg.target);if(!q)return false;p.recall=0;p.target=q.id;p.move=null;return true}
   case 'cast': return cast(g,p,msg.skill,msg);
-  case 'stop': p.move=null;p.target=null;return true;
+  case 'stop': p.recall=0;p.move=null;p.target=null;return true;
   default:return false;
  }
 }
@@ -526,6 +624,14 @@ function beastStep(g,b,dt){
 }
 function ai(g,p){
  const h=heroById(p.hero),home=g.field.bases[p.team],towerLeft=g.structures.filter(a=>a.team!==p.team&&a.kind==='tower'&&alive(a));
+ if(canShop(g,p)&&!p.pilot){
+  const role=h.role,start=role==='탱커'?1:0;
+  if(p.level>=3&&p.w<0&&p.rp>=300)trade(p,2,CHIPS[p.hero].fav,p.rev);
+  const slot=p.gear[start]<=p.gear[1-start]?start:1-start;
+  if(p.gear[slot]<4&&(p.w>=0||!p.gear[start]))trade(p,slot,p.gear[slot]+1,p.rev);
+  if(!p.bag[0]&&(p.w>=0||g.time<3))trade(p,3,0,p.rev);
+ }
+ if(!p.pilot&&p.hp<p.maxHp*.5)drink(g,p,0);
  const ownLane=towerLeft.find(a=>a.lane===p.lane);
  const path=routeOf(g,p),dest=lanePoint(g,p);
  const friend=g.players.some(a=>a.team===p.team&&alive(a)&&a.hp/a.maxHp<.66&&dist(p,a)<280);
@@ -533,12 +639,12 @@ function ai(g,p){
  const assault=g.time>=180&&nearest(g,p,310,a=>a.kind==='tower');
  const q=core||assault||nearest(g,p,345,a=>a.kind!=='beast'||a.foe===p.id);
  if(friend)for(const i of [3,1,2]){
-  const sk=h.skills[i];
+  const sk=activeSkills(p)[i];
   if(!['heal','teamheal'].includes(sk.kind)||skillStatus(g,p,i)!=='ready')continue;
   const ally=g.players.filter(a=>alive(a)&&a.team===p.team&&a.hp<a.maxHp&&dist(p,a)<=(sk.range||sk.radius)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
   if(ally&&cast(g,p,i,{target:ally.id}))break;
  }
- if(p.hp/p.maxHp<.65)for(let i=0;i<4;i++)if(h.skills[i].kind==='shield'&&skillStatus(g,p,i)==='ready')cast(g,p,i,{});
+ if(p.hp/p.maxHp<.65)for(let i=0;i<4;i++)if(['shield','ward','cleanse','cloak'].includes(activeSkills(p)[i].kind)&&skillStatus(g,p,i)==='ready')cast(g,p,i,{});
  if(p.hp/p.maxHp<.35){
   const potion=g.pickups.find(a=>a.type==='heal'&&a.ready<=g.time&&dist(a,p)<350);
   if(potion){p.target=null;p.move={x:potion.x,y:potion.y};return}
@@ -548,7 +654,9 @@ function ai(g,p){
   p.target=q.id;p.move=null;
   const r=h.skills[3],d=dist(p,q),reserve=p.level===6&&p.cd[3]<=g.time&&p.energy<r.energyCost&&r.kind==='aoe'&&d<=r.range&&q.hero;
   for(let i of [3,0,2,1]){
-   const s=h.skills[i];if(reserve&&i!==3||skillStatus(g,p,i)!=='ready'||d>s.range)continue;
+   const s=activeSkills(p)[i];
+   if(i===1&&['haste','boost','charge'].includes(s.kind)&&skillStatus(g,p,i)==='ready'&&cast(g,p,i))break;
+   if(reserve&&i!==3||skillStatus(g,p,i)!=='ready'||d>s.range)continue;
    if(['damage','slow','pull','aoe'].includes(s.kind)){
     if(cast(g,p,i,{target:q.id,x:q.x,y:q.y}))break;
    }else if(s.kind==='dash'&&d>100&&p.hp/p.maxHp>.48&&cast(g,p,i,{x:q.x-(q.x-p.x)/d*58,y:q.y-(q.y-p.y)/d*58}))break;
@@ -567,6 +675,7 @@ function separate(g){
   let dx=b.x-a.x,dy=b.y-a.y;if(Math.abs(dx)>=min||Math.abs(dy)>=min)continue;
   let d=Math.hypot(dx,dy);if(d>=min)continue;
   if(d<.01){dx=0;dy=(i+j)%2?1:-1;d=1}
+  if(a.dummy||b.dummy||a.recall||b.recall)continue;
   const push=Math.min((min-d)*.38,10),x=dx/d*push,y=dy/d*push;
   a.x-=x;a.y-=y;b.x+=x;b.y+=y;
   bindUnit(g,a);bindUnit(g,b);
@@ -581,18 +690,37 @@ export function tick(g,dt=STEP){
   const source=g.players.find(p=>p.id===e.owner);
   if(source){
    visual(g,'echo',source,e.center,'잔류 신호',e.radius);
-   for(const q of objects(g))if(attackable(g,source,q)&&dist(q,e.center)<=e.radius)hurt(g,source,q,e.amount,'skill',true);
+   for(const q of objects(g))if(attackable(g,source,q)&&dist(q,e.center)<=e.radius)hurt(g,source,q,e.amount,'skill',true,e.ability);
   }
   return false;
  });
  if(g.winner!==null)return;
- if(g.time>=180&&!g.siege){g.siege=true;notice(g,'공성 로봇 출격 · 방어탑과 핵심 결정에 추가 피해!')}
- if(g.time>=300&&!g.finale){g.finale=true;notice(g,'최종 공방 · 모든 시설이 받는 피해 50% 증가!')}
+ g.scans=g.scans.filter(o=>o.until>g.time);g.pings=g.pings.filter(o=>o.t+3.2>g.time);
+ if(g.lab)trainStep(g);
+ g.eyes=[sight(g,0),sight(g,1)];
+ if(g.pulses.length)g.pulses=g.pulses.filter(e=>{
+  if(g.time<e.time)return true;
+  const a=g.players.find(o=>o.id===e.owner);if(!a)return false;
+  const line=e.what==='return',pt=e.center,end=line?e.origin:pt;
+  visual(g,line?'return':'echo',{...a,...pt},end,line?'회귀':'',e.radius);
+  for(const q of objects(g)){
+   if(!attackable(g,a,q))continue;
+   let x=pt.x,y=pt.y;
+   if(line){
+    const dx=end.x-x,dy=end.y-y,t=clamp(((q.x-x)*dx+(q.y-y)*dy)/(dx*dx+dy*dy||1),0,1);x+=dx*t;y+=dy*t;
+   }
+   if(Math.hypot(q.x-x,q.y-y)<=e.radius)hurt(g,a,q,e.amount,'skill',true,e.ability);
+  }
+  return false;
+ });
+ if(!g.lab&&g.time>=180&&!g.siege){g.siege=true;notice(g,'공성 로봇 출격 · 방어탑과 핵심 결정에 추가 피해!')}
+ if(!g.lab&&g.time>=300&&!g.finale){g.finale=true;notice(g,'최종 공방 · 모든 시설이 받는 피해 50% 증가!')}
  if(g.time>=g.nextWave){spawnWave(g);g.nextWave=round(g.time+11)}
  for(const p of g.players){
   if(!alive(p)){
    p.walking=false;
    if(p.respawn<=g.time){
+    p.bought=[0,0,0];p.rev++;p.invuln=round(g.time+2);p.recall=0;
     p.hp=p.maxHp;Object.assign(p,baseSpot(g,p.team,p.seat));p.step=1;p.shield=0;p.slowUntil=0;p.face=p.team?-1:1;
     visual(g,'summon',p,p,'복귀',68);
    }
@@ -605,12 +733,19 @@ export function tick(g,dt=STEP){
    const siege=g.time>=180&&g.players.some(a=>a.team!==p.team&&alive(a)&&dist(a,home)<380);
    p.hp=Math.min(p.maxHp,p.hp+dt*(siege?30:125));
   }
+  if(p.recall){
+   if(p.recall<=g.time){
+    visual(g,'summon',p,p,'귀환',92);Object.assign(p,baseSpot(g,p.team,p.seat));
+    p.recall=0;p.step=1;p.route=null;visual(g,'summon',p,p,'',92)
+   }
+   continue;
+  }
   if(p.bot&&Math.round(g.time*10)%4===0)ai(g,p);
   let q=target(g,p,p.target);
   if(p.target&&!q)p.target=null;
-  const speed=h.speed*1.22*(p.slowUntil>g.time?.56:1)*(p.speedUntil>g.time?1.35:1),range=h.range;
+  const speed=h.speed*1.22*(p.slowUntil>g.time?.56:1)*Math.max(p.speedUntil>g.time?1.35:1,p.rush>g.time?1.4:1,p.swift>g.time?1.25:1),range=h.range;
   const fromX=p.x,fromY=p.y;
-  if(q&&dist(p,q)>range*.91)moveToward(g,p,q,dt,speed);
+  if(q&&(dist(p,q)>range*.91||blocked(g,p,q)))moveToward(g,p,q,dt,speed);
   else if(p.move&&moveToward(g,p,p.move,dt,speed))p.move=null;
   p.walking=Math.hypot(p.x-fromX,p.y-fromY)>.1;
   pick(g,p);
@@ -618,15 +753,15 @@ export function tick(g,dt=STEP){
   // Only AI may acquire an unrequested target. Skills have independent aim.
   if(q&&dist(p,q)>range)q=null;
   if(!q&&p.bot&&!p.move&&!p.target)q=nearest(g,p,range);
-  if(q&&p.atkCd<=g.time){hurt(g,p,q,h.atk*(1+.08*(p.level-1)),'hit');p.atkCd=round(g.time+.9)}
+  if(q&&p.atkCd<=g.time&&!blocked(g,p,q)){reveal(p);hurt(g,p,q,h.atk*(1+.08*(p.level-1))*(h.atkPeriod/.9),'hit');p.atkCd=round(g.time+h.atkPeriod)}
  }
- for(const b of g.beasts)beastStep(g,b,dt);
+ for(const b of g.beasts)if(!b.dummy)beastStep(g,b,dt);
  for(const r of g.bots){
-  if(!alive(r))continue;
+  if(!alive(r)||r.root>g.time)continue;
   const structure=r.siege&&nearest(g,r,325,a=>a.kind==='tower'||a.kind==='core');
   if(structure&&dist(r,structure)>r.range){moveToward(g,r,structure,dt,r.speed);continue}
   const q=structure||nearest(g,r,r.range);
-  if(q){if(r.atkCd<=g.time){hurt(g,r,q,r.atk*(structure?2.5:1),'robot');r.atkCd=round(g.time+1.1)}}
+  if(q&&!blocked(g,r,q)){if(r.atkCd<=g.time){hurt(g,r,q,r.atk*(structure?2.5:1),'robot');r.atkCd=round(g.time+1.1)}}
   else{
    const next=nearest(g,r,158,a=>a.hero||a.kind==='robot');
    let dest=next||lanePoint(g,r);
@@ -641,17 +776,73 @@ export function tick(g,dt=STEP){
  g.bots=g.bots.filter(alive);separate(g);
  for(const s of g.structures){
   if(!alive(s)||s.atkCd>g.time)continue;
-  const q=nearest(g,s,s.range,q=>q.kind==='robot')||nearest(g,s,s.range,q=>!!q.hero);
+  if(g.lab)continue;const q=nearest(g,s,s.range,q=>q.kind==='robot')||nearest(g,s,s.range,q=>!!q.hero);
   if(q){hurt(g,s,q,s.atk,'tower');s.atkCd=round(g.time+1.2)}
  }
- if(g.winner===null&&g.time>=MAX_TIME){
+ g.eyes=null;
+ if(!g.lab&&g.winner===null&&g.time>=MAX_TIME){
   const score=[0,1].map(t=>g.structures.filter(s=>s.team===t).reduce((n,s)=>n+s.hp,0));
   g.winner=score[0]===score[1]?(g.kills[0]===g.kills[1]?-1:g.kills[0]>g.kills[1]?0:1):score[0]>score[1]?0:1;g.reason='시간 종료 · 남은 시설 체력 합계, 동률이면 처치 수';
  }
 }
 export function snapshot(g){
- const unit=({move,atkCd,step,seat,remainder,face,x,y,hp,...rest})=>({...rest,x:Math.round(x),y:Math.round(y),hp:Math.ceil(hp),face});
- return {map:g.map,time:g.time,players:g.players.map(o=>({...unit(o),cd:[...o.cd],shield:Math.round(o.shield)})),structures:g.structures.map(unit),
+ const unit=({move,atkCd,step,seat,remainder,route,supported,log,pilot,face,x,y,hp,...rest})=>({...rest,x:Math.round(x),y:Math.round(y),hp:Math.ceil(hp),face});
+ return {map:g.map,time:g.time,lab:g.lab,training:g.training?{...g.training}:undefined,
+ players:g.players.map(o=>({...unit(o),gear:[...o.gear],bag:[...o.bag],bought:[...o.bought],cd:[...o.cd],shield:Math.round(o.shield)})),structures:g.structures.map(unit),
+ pings:g.pings.slice(),scans:g.scans.slice(),
  bots:g.bots.map(o=>({id:o.id,kind:o.kind,team:o.team,siege:o.siege,x:Math.round(o.x),y:Math.round(o.y),hp:Math.ceil(o.hp),maxHp:o.maxHp,face:o.face})),
  beasts:g.beasts.map(unit),pickups:g.pickups.map(o=>({...o})),fx:g.fx.slice(-78),events:g.events.slice(-3),kills:[...g.kills],winner:g.winner,reason:g.reason};
+}
+// Positions and live commands of unseen opponents never leave the authority.
+// The public scoreboard deliberately carries no movement or target information.
+export function teamView(g,team,state=snapshot(g)){
+ if(g.lab||g.winner!==null)return state;
+ const vision=sight(g,team),seen=o=>o.team===team||sees(vision,o,g.time);
+ const players=state.players.filter(seen).map(p=>{
+  if(p.team===team)return p;
+  const {lastDeath,rp,earned,spent,bag,bought,target,...rest}=p;
+  return rest;
+ });
+ const board=state.players.map(p=>({id:p.id,team:p.team,name:p.name,hero:p.hero,bot:p.bot,kills:p.kills,deaths:p.deaths,assists:p.assists,level:p.level,gear:p.gear,w:p.w,robotKills:p.robotKills,beastKills:p.beastKills}));
+ const bots=state.bots.filter(seen),beasts=state.beasts.filter(seen);
+ const visible=new Set([...players,...bots,...beasts,...state.structures].map(o=>o.id));
+ return {...state,players,bots,beasts,board,vision,
+  pickups:state.pickups.map(o=>seen(o)?o:{...o,ready:1e9,unknown:true}),
+  fx:state.fx.filter(o=>{
+   const end={x:o.tx,y:o.ty};
+   if(!visible.has(o.source)&&!(o.kind==='defeat'&&sees(vision,o,g.time)))return false;
+   if(o.team!==team&&!sees(vision,o,g.time))return false;
+   if(!o.victim||visible.has(o.victim))return true;
+   return !state.players.some(p=>p.id===o.victim)&&sees(vision,end,g.time);
+  }),
+  pings:state.pings.filter(o=>o.team===team),scans:state.scans.filter(o=>o.team===team)};
+}
+export function makePractice(hero,map='grove'){
+ const g=makeGame([{id:'me',hero,team:0,name:'연습자'}],5,map),p=g.players[0],x=g.field.w/2,y=g.field.h/2;
+ g.lab=true;g.nextWave=Infinity;g.pickups=[];g.players=[p];g.events=[];
+ g.training={freeCd:false,freeEnergy:true,immortal:true,armor:0,total:0,hits:0,last:0,first:null,lastTime:0,history:[]};
+ Object.assign(p,{x:x-140,y,energy:180,level:6,maxHp:p.maxHp+350,hp:p.hp+350});
+ g.beasts=[0,1,2].map((i)=>({id:'dummy-'+i,team:1,dummy:true,kind:'dummy',type:'shell',x:x+62+i*52,y:y+(i===0?0:i===1?100:-100),hp:2500,maxHp:2500,gear:[0,0],respawn:0}));
+ return g
+}
+export function trainSet(g,key,value){
+ if(!g.lab)return;
+ const p=g.players[0],t=g.training;
+ if(key==='level'){p.level=clamp(Math.floor(+value)||1,1,6);p.hp=p.maxHp=heroById(p.hero).hp+70*(p.level-1);p.xp=0}
+ if(key==='armor'){t.armor=clamp(Math.floor(+value)||0,0,4);for(const d of g.beasts)d.gear[1]=t.armor}
+ if(['freeEnergy','freeCd','immortal'].includes(key))t[key]=!!value;
+ if(key==='energy'||t.freeEnergy)p.energy=180;
+ if(key==='freeCd'||key==='cooldown')p.cd.fill(0);
+ if(key==='reset'){
+  Object.assign(t,{total:0,hits:0,last:0,first:null,lastTime:0,history:[]});p.damage=0;p.target=null;p.move=null;p.cd.fill(0);p.energy=180;p.hp=p.maxHp;p.atkCd=p.shield=p.shieldUntil=p.veil=p.swift=p.rush=p.fury=p.powerUntil=p.speedUntil=0;Object.assign(p,{x:g.field.w/2-140,y:g.field.h/2});g.pulses=[];g.echoes=[];g.fx=[];
+  for(const [i,d] of g.beasts.entries())Object.assign(d,{x:g.field.w/2+62+i*52,y:g.field.h/2+(i===0?0:i===1?100:-100),hp:d.maxHp,respawn:0,root:0,slowUntil:0});
+ }
+ if(key==='hurt')p.hp=Math.max(1,p.hp-350);
+ if(key==='baseW'){p.w=-1;p.rev++}
+}
+function trainStep(g){
+ const t=g.training,p=g.players[0];
+ if(t.freeCd)p.cd.fill(0);
+ if(t.freeEnergy)p.energy=180;
+ for(const d of g.beasts)if(t.immortal||!d.hp&&d.respawn<=g.time)d.hp=d.maxHp;
 }

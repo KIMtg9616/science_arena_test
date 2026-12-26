@@ -78,7 +78,7 @@ test('Reconnect restores the sender, missed messages and private receipt. A dupl
 test('Leaving the last connection clears the room even during a game. An expired identity cannot join a new room',t=>{
  const r=setup(t),a=peer(r,'첫 경기','create'),b=peer(r,'초대');
  a.post('대화 내용','one');a.send({type:'start'});b.close();
- assert.equal(r.chat.entries.length,1);a.close();
+ assert.equal(r.chat.entries.length,1);a.send({type:'leave'});a.close();
  assert.equal(r.chat.entries.length,0);assert.equal(r.timer,null);assert.equal(r.returning.size,0);
  const next=peer(r,'신규','create');assert.deepEqual(next.welcome.chat,[]);
  const stale=peer(r,'늦은 접속','join',b.welcome.token);

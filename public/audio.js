@@ -176,7 +176,7 @@ export class ArenaAudio{
   if(hidden)this.ctx.suspend().catch(()=>{});
   else this.ctx.resume().catch(()=>{});
  }
- play(kind,id='newton',slot=0,volume=1,pan=0){
+ play(kind,id='newton',slot=0,volume=1,pan=0,mod=''){
   const ctx=this.ctx;if(!ctx||this.hidden||this.muted||!this.effects)return;
   const i=['cast','hit'].includes(kind)?(HEROES.find(h=>h.id===id)?.theme??0):0;
   const key=kind+'-'+i+'-'+slot;
@@ -186,7 +186,12 @@ export class ArenaAudio{
    buf=ctx.createBuffer(1,a.length,SR);buf.getChannelData(0).set(a);this.buffers.set(key,buf);
   }
   const node=ctx.createBufferSource(),mix=ctx.createGain();
-  node.buffer=buf;mix.gain.value=volume;node.connect(mix);
+  node.buffer=buf;
+  if(slot===1&&mod&&node.playbackRate){
+   const pitch=[...mod].reduce((h,c)=>(h*31+c.charCodeAt(0))%17,0);
+   node.playbackRate.value=.82+pitch*.024;
+  }
+  mix.gain.value=volume;node.connect(mix);
   if(pan&&ctx.createStereoPanner){
    const p=ctx.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));mix.connect(p);p.connect(this.fx);
   }else mix.connect(this.fx);

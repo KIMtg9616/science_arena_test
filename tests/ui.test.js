@@ -32,7 +32,7 @@ class Element{
  }
 }
 test('standalone game starts offline with embedded art, map and hero selection, and Korean keyboard controls',()=>{
- const temp=fs.mkdtempSync(join(tmpdir(),'arena-v14-')),file=join(temp,'demo.html');
+ const temp=fs.mkdtempSync(join(tmpdir(),'arena-v15-')),file=join(temp,'demo.html');
  try{
   execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/build-demo.js',import.meta.url)),file]);
   const html=fs.readFileSync(file,'utf8');
@@ -43,7 +43,7 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   const get=id=>elements[id]||=(new Element(id));
   document.getElementById=get;document.createElement=tag=>new Element(tag);document.querySelector=()=>null;document.body=get('body');document.documentElement=get('root');
   let heartbeat;
-  const env={document,window:{scrollTo:noop},performance,crypto,requestAnimationFrame:noop,
+  const env={document,window:{scrollTo:noop},performance,crypto,cancelAnimationFrame:noop,requestAnimationFrame:noop,
     Image:class{set src(value){this._src=value;this.onload()} get src(){return this._src}},
     location:{protocol:'file:'},setTimeout:noop,clearTimeout:noop,setInterval:fn=>heartbeat=fn,clearInterval:noop};
   script.runInNewContext(env);
@@ -142,9 +142,29 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   assert.equal(get('enText').textContent,'43 / 180');assert.equal(get('rate').textContent,'EN +36/s');
   document.listeners.keydown({key:'ㅂ',code:'KeyQ',preventDefault:noop});
   assert.match(get('battleFeedback').textContent,/Lv.2/);
-  get('farm').click();heartbeat();assert.match(get('focusBox').innerHTML,/실험 로봇/);
+  document.listeners.keydown({key:'f',code:'KeyF',preventDefault:noop});heartbeat();assert.equal(get('focusBox').hidden,true);
   get('overview').click();assert.equal(get('overview').textContent,'내 위치');
   get('leaveConfirm').click();assert.ok(get('battleView').hidden);assert.equal(get('roomChat').hidden,true);
+  // Exercise the same modal buttons used by the desktop standalone and Worker client.
+  const key=(code,key=code)=>document.listeners.keydown({key,code,preventDefault:noop});
+  const show=id=>{get(id).showModal=()=>get(id).open=true;get(id).close=()=>{get(id).open=false;get(id).listeners.close?.()}};
+  for(const id of ['manual','graphics','store','spellDialog'])show(id);
+  get('bookBtn').click();assert.equal(buttons('shelf').length,49);assert.match(get('entry').innerHTML,/고전압 코일/);
+  get('lookup').value='멘델레예프';get('lookup').oninput();assert.equal(buttons('shelf').length,1);assert.match(get('entry').innerHTML,/구리 부메랑/);
+  get('manual').close();get('gfxBtn').click();assert.equal(buttons('gfxBody').length,5);buttons('gfxBody')[2].click();get('graphics').close();
+  buttons('heroGrid').find(b=>b.dataset.hero==='mendeleev').click();
+  get('previewBtn').click();buttons('sampleSkills')[1].click();assert.equal(get('moduleShow').hidden,false);get('moduleShow').onchange({target:{value:'1'}});assert.match(get('spellInfo').innerHTML,/구리 부메랑/);get('spellDialog').close();
+  get('rangeBtn').click();heartbeat();assert.equal(get('range').hidden,false);assert.match(get('measure').innerHTML,/DPS/);
+  assert.equal(buttons('gearBar').length,6);key('KeyP');assert.ok(get('store').open);assert.equal(buttons('shelves').length,18);
+  const purchase=id=>{buttons('shelves').find(b=>b.dataset.offer===id).click();assert.match(get('purchase').innerHTML,/구매 확인/);get('buyNow').click();assert.match(get('tradeMsg').textContent,/거래 완료/)};
+  purchase('2-1');assert.match(get('skillbar').innerHTML,/구리 부메랑/);purchase('2-4');assert.doesNotMatch(get('skillbar').innerHTML,/구리 부메랑/);
+  purchase('0-1');purchase('5-0');key('KeyP');assert.ok(!get('store').open);
+  key('Digit3','3');assert.match(get('boons').innerHTML,/속도 포션/);
+  key('Tab','Tab');assert.equal(get('board').hidden,false);document.listeners.keyup({code:'Tab'});assert.ok(get('board').hidden);
+  key('KeyY');heartbeat();assert.match(get('cam').textContent,/자유/);key('KeyC');heartbeat();assert.match(get('cam').textContent,/고정/);
+  get('leaveConfirm').click();get('practice').click();get('shopBtn').click();purchase('3-0');assert.equal(get('money').textContent,'70 RP');
+  get('store').close();key('KeyG');assert.equal(buttons('pings').length,6);key('Escape','Escape');assert.ok(get('pings').hidden);get('leaveConfirm').click();
+
  }finally{fs.rmSync(temp,{recursive:true,force:true})}
 });
 
@@ -168,11 +188,11 @@ test('live HUD waits for mouse confirmation, cancels without casting, supports t
  const mockCanvas=c=>new Proxy({canvas:c,createRadialGradient(){return {addColorStop:noop}},createLinearGradient(){return {addColorStop:noop}}},{get:(obj,k)=>k in obj?obj[k]:noop});
  for(const el of [arena,get('mini')])el.getContext=()=>mockCanvas(el);
  const code=fs.readFileSync(new URL('../public/game.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
- new Script(code).runInNewContext({...art,...engine,ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
+ new Script(code).runInNewContext({...art,...engine,...await import('../public/catalog.js'),ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
  get('create').click();client.onopen();client.receive({type:'welcome',id:'tester',code:'GAME23',token:'test'});
  const g=engine.makeGame([{id:'tester',hero:'tesla',name:'연구원',team:0}],2,'grove'),p=g.players[0];
  Object.assign(p,{level:6,energy:180,x:1600,y:900});
- const publish=()=>{client.receive({type:'game',state:engine.snapshot(g)});frame(performance.now()+110)};
+ let drawTime=performance.now();const publish=()=>{client.receive({type:'game',state:engine.snapshot(g)});frame(drawTime+=110)};
  publish();
  const key=(code,key=code)=>document.listeners.keydown({code,key,preventDefault:noop});
  const evt=(x,y,button=0,kind='mouse')=>({clientX:x,clientY:y,button,pointerType:kind,pointerId:7,preventDefault:noop});
@@ -184,12 +204,12 @@ test('live HUD waits for mouse confirmation, cancels without casting, supports t
  assert.equal(engine.command(g,p.id,client.messages.at(-1)),true);
  publish();assert.equal(get('focusBox').hidden,false);
  assert.match(get('focusBox').innerHTML,/수정 파수꾼/);
- key('KeyB');assert.equal(client.messages.at(-1).type,'move');
+ key('KeyB');assert.equal(client.messages.at(-1).type,'recall');
  publish();
  assert.equal(engine.command(g,p.id,client.messages.at(-1)),true);
  publish();assert.equal(get('focusBox').hidden,true);
 
- assert.equal(client.messages.at(-1).x,g.field.bases[0].x);
+ assert.ok(p.recall>g.time);
  const casts=()=>client.messages.filter(v=>v.type==='cast');
  key('KeyQ','ㅂ');arena.onpointermove(evt(905,300));
  assert.equal(casts().length,0);assert.equal(get('aimPanel').hidden,false);

@@ -23,7 +23,7 @@ test('untargeted shots never silently follow the selected opponent, and missing 
  }
 });
 test('straight shots use the first hit along the chosen direction, not a unit to the side or behind',()=>{
- const {g,p,add}=setup(),rear=add('b',-86,0),side=add('l',50,36),q=add('first',108,21),far=add('far',265,0);
+ const {g,p,add}=setup('einstein'),rear=add('b',-86,0),side=add('l',50,36),q=add('first',108,21),far=add('far',265,0);
  p.target=rear.id;
  const msg={type:'cast',skill:0,x:p.x+380,y:p.y};
  const expected=castPlan(snapshot(g),snapshot(g).players[0],0,msg);
@@ -101,7 +101,7 @@ test('the authoritative room recomputes the aim point, radius, energy and recipi
   Object.assign(p,{energy:180,level:6,x:1550,y:900});Object.assign(enemy,{x:1940,y:900});
   room.message(a,JSON.stringify({type:'cast',skill:3,spread:80,x:3000,y:900,radius:1000,amount:3000,energyCost:0}));
   room.step();const left=a.out.game.state,right=b.out.game.state;
-  assert.deepEqual(left,right);const fx=left.fx.find(e=>e.kind==='cast'&&e.source===p.id);
+  assert.deepEqual(left.board,right.board);assert.deepEqual(left.fx.filter(o=>o.source===p.id),right.fx.filter(o=>o.source===p.id));const fx=left.fx.find(e=>e.kind==='cast'&&e.source===p.id);
   assert.equal(fx.r,124);assert.equal(fx.tx,1940);assert.equal(p.energy,115);
   assert.ok(enemy.hp<enemy.maxHp&&enemy.hp>0);
  }finally{room.reset()}

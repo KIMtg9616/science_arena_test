@@ -206,7 +206,7 @@ test('Both teams see the selected recruits, including after leaving and resuming
    r.message(people[0],JSON.stringify({type:'start'}));
    r.detach(people[2]);people[2]=add(2,people[2].welcome.token);r.step();
    for(const c of people){
-    for(const [i,p] of people.entries())assert.equal(c.game.state.players.find(q=>q.id===p.welcome.id).hero,ids[12+(start+i)%37]);
+    for(const [i,p] of people.entries())assert.equal(c.game.state.board.find(q=>q.id===p.welcome.id).hero,ids[12+(start+i)%37]);
     checkMap(c.game.state,c.welcome.id)
    }
   }finally{r.reset()}

@@ -16,7 +16,7 @@ test('1 player fills 7 AI seats and two balanced 4-player teams',()=>{
  const g=makeGame([{id:'p',name:'연구원',team:0,hero:'tesla'}]);
  assert.equal(g.players.length,8);assert.equal(g.players.filter(p=>p.bot).length,7);
  assert.equal(g.players.filter(p=>p.team===0).length,4);assert.equal(g.players.filter(p=>p.team===1).length,4);
- assert.equal(g.structures.length,6);
+ assert.equal(g.structures.length,8);
 });
 test('server validates movement, ownership, cooldown, protected core',()=>{
  let g=makeGame([{id:'p',name:'연구원',team:0,hero:'tesla'}]), p=g.players[0];
@@ -50,10 +50,10 @@ test('unknown room, lobby 8-seat cap, team cap, host-only start, authoritative s
  send(r,b,{type:'team',team:0});assert.match(last(b,'error').message,/4명/);
  send(r,a,{type:'select',hero:'mendel'});assert.equal(r.seats[0].hero,'mendel');
  send(r,a,{type:'start'});assert.ok(r.game);clearInterval(r.timer);r.timer=null;
- assert.equal(r.game.players.length,8);assert.equal(last(b,'game').state.players.length,8);
+ assert.equal(r.game.players.length,8);assert.equal(last(b,'game').state.board.length,8);
  let p=r.game.players.find(p=>p.id===w.id),old=p.x;
  send(r,a,{type:'move',x:800,y:340});for(let i=0;i<6;i++)r.step();
- assert.ok(p.x>old);assert.equal(last(b,'game').state.players.find(p=>p.id===w.id).x,last(a,'game').state.players.find(p=>p.id===w.id).x);
+ assert.ok(p.x>old);assert.equal(last(b,'game').state.players.find(p=>p.id===w.id),undefined);assert.equal(Math.round(p.x),last(a,'game').state.players.find(p=>p.id===w.id).x);
  r.detach(a);assert.equal(p.bot,true);assert.equal(r.host,last(b,'welcome').id);
  let aa=join(r,'join','방장',w.token);assert.equal(last(aa,'welcome').id,w.id);assert.equal(p.bot,false);
  r.game.winner=0;send(r,b,{type:'rematch'});assert.equal(r.game,null);assert.equal(r.seats.length,8);
@@ -144,6 +144,6 @@ test('room server rejects client-forged level/energy and synchronizes earned res
   r.game.nextWave=Infinity;r.game.bots=[];
   farm(r.game,p);farm(r.game,p);r.step();
   let aState=last(a,'game').state.players.find(x=>x.id===id),bState=last(b,'game').state.players.find(x=>x.id===id);
-  assert.equal(aState.level,2);assert.equal(aState.energy,50);assert.equal(bState.energy,50);assert.equal(bState.level,2);
+  assert.equal(aState.level,2);assert.equal(aState.energy,50);assert.equal(bState,undefined);assert.equal(last(b,'game').state.board.find(q=>q.id===id).level,2);
  }finally{r.reset()}
 });
