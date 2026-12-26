@@ -10,6 +10,9 @@ export class RoomSession {
   const state=snapshot(this.game),out=new Map();
   for(const [ws,m] of this.clients){
    if(!m.id||only&&only!==ws)continue;
+   // Full snapshots supersede one another. Do not queue stale positions for a slow peer.
+   // Direct resyncs, final statistics, chat and transaction receipts still go through.
+   if(!only&&this.game.winner===null&&ws.bufferedAmount>256*1024)continue;
    const team=m.watch?0:this.seats.find(s=>s.id===m.id)?.team;
    if(team==null)continue;
    if(!out.has(team))out.set(team,JSON.stringify({type:'game',state:teamView(this.game,team,state)}));

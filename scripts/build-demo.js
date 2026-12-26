@@ -10,9 +10,9 @@ for(const f of ['lobby','bridge','rift','grove']){
  assets['music_'+f]='data:audio/mpeg;base64,'+fs.readFileSync(new URL('music/'+f+'.mp3',dir)).toString('base64');
 }
 // Wrap file-local scopes individually, so the standalone build also works on file://.
-const modules=['catalog','terrain','research','discoveries','engine','people','audio','art','messages','chat','game'],sources=modules.map(k=>read(k+'.js'));
+const modules=['catalog','recall','terrain','research','discoveries','engine','people','audio','art','messages','chat','game'],sources=modules.map(k=>read(k+'.js'));
 const names=Object.fromEntries(modules.map(m=>[m,new Set()]));
-const code=sources.map(src=>src.replace(/^import \{([^}]*)\} from '\.\/(catalog|terrain|research|discoveries|engine|people|audio|art|messages|chat)\.js';/gm,(_,bindings,key)=>{
+const code=sources.map(src=>src.replace(/^import \{([^}]*)\} from '\.\/(catalog|recall|terrain|research|discoveries|engine|people|audio|art|messages|chat)\.js';/gm,(_,bindings,key)=>{
  for(const name of bindings.split(','))names[key].add(name.trim());
  return 'const {'+bindings+'} = '+key+'_MOD;';
 }).replace(/^export /gm,''));
@@ -23,6 +23,6 @@ const html=read('index.html')
  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>\n'+read('style.css')+'\n</style>')
  .replace('<script type="module" src="./game.js"></script>',()=>'<script>\n'+js+'\n</script>');
 if(!html.includes('globalThis.ARENA_DATA={')||!html.includes('<style>')||html.includes('type="module"'))throw Error('Incomplete build');
-const dest=process.argv[2]||'ScienceArena_V15_Demo.html';
+const dest=process.argv[2]||'ScienceArena_V16_Demo.html';
 fs.writeFileSync(dest,html);
 console.log(dest);

@@ -85,15 +85,15 @@ const alive=o=>o&&o.hp>0;
 const round=n=>Math.round(n*10)/10;
 export function teamName(t){return t===0?'청록 연구팀':'주홍 연구팀'}
 export const PLAYFIELDS = [
- {id:'bridge',name:'궤도 가속교',title:'ORBITAL BRIDGE',w:2560,h:1440,accent:'#74caff',
+ {id:'bridge',recallSeconds:2,name:'궤도 가속교',title:'ORBITAL BRIDGE',w:2560,h:1440,accent:'#74caff',
   paths:[[[.065,.5],[.26,.5],[.50,.5],[.74,.5],[.935,.5]]],
   pickups:[['heal',.205,.42],['heal',.795,.58],['speed',.36,.58],['speed',.64,.42],['power',.50,.405]],
   camps:[],zone:[.03,.37,.97,.63],hint:'좁은 다리에서 전원이 맞붙습니다. 중립 몬스터가 없습니다.'},
- {id:'grove',name:'청록의 정원',title:'VERDANT GARDEN',w:3200,h:1800,accent:'#80e6af',
+ {id:'grove',recallSeconds:4,name:'청록의 정원',title:'VERDANT GARDEN',w:3200,h:1800,accent:'#80e6af',
   paths:[[[.065,.50],[.15,.37],[.265,.193],[.50,.193],[.735,.193],[.85,.37],[.935,.5]],[[.065,.50],[.15,.63],[.265,.807],[.5,.807],[.735,.807],[.85,.63],[.935,.5]]],
   pickups:[['heal',.19,.47],['heal',.81,.53],['heal',.5,.21],['heal',.5,.79],['speed',.415,.29],['speed',.585,.71],['power',.5,.5]],
   camps:[['shell',.315,.385],['shell',.685,.615]],zone:[.04,.125,.96,.875],hint:'두 갈래 길 사이에서 수정 파수꾼을 처치해 보호막을 얻습니다.'},
- {id:'rift',name:'잿불 협곡',title:'EMBER CALDERA',w:3840,h:2160,accent:'#ffad72',
+ {id:'rift',recallSeconds:6,name:'잿불 협곡',title:'EMBER CALDERA',w:3840,h:2160,accent:'#ffad72',
   paths:[[[.065,.5],[.15,.288],[.318,.149],[.411,.300],[.5,.382],[.589,.30],[.682,.149],[.85,.288],[.935,.5]],[[.065,.50],[.19,.5],[.30,.50],[.50,.5],[.70,.50],[.81,.5],[.935,.50]],[[.065,.5],[.15,.712],[.318,.851],[.411,.70],[.5,.618],[.589,.70],[.682,.851],[.85,.712],[.935,.5]]],
   pickups:[['heal',.17,.5],['heal',.83,.5],['heal',.39,.21],['heal',.61,.79],['heal',.61,.21],['heal',.39,.79],['speed',.33,.43],['speed',.67,.57],['speed',.33,.57],['speed',.67,.43],['power',.5,.27],['power',.5,.73]],
   camps:[['shell',.27,.3],['shell',.73,.7],['drake',.73,.3],['drake',.27,.7]],zone:[.03,.10,.97,.90],hint:'세 공격로를 공략하고 협곡 안쪽의 화염 비룡에게서 공격 강화를 얻습니다.'}
@@ -556,7 +556,7 @@ export function cast(g,p,i,input={}){
    p.cd[i]=g.training?.freeCd?0:round(g.time+s.cd);
    const dest=plan.contact||plan.end;
    if(Math.abs(dest.x-origin.x)>3)p.face=dest.x>origin.x?1:-1;
-   visual(g,'cast',origin,dest,'',plan.radius,{skill:i,mod,style:s.kind,mode:s.mode,arc:s.arc,miss:s.mode==='line'&&!plan.hits.length});
+   visual(g,'cast',origin,dest,'',plan.radius,{skill:i,mod,moduleIndex:i===1?p.w:-1,style:s.kind,mode:s.mode,arc:s.arc,miss:s.mode==='line'&&!plan.hits.length});
   }else if(!g.training?.freeEnergy)p.energy=Math.min(ENERGY_CAP,p.energy+s.energyCost);
   delete p.casting;
  }
@@ -569,7 +569,7 @@ export function command(g,id,msg){
   case 'potion':return drink(g,p,msg.i);
   case 'recall':
    if(g.lab||p.recall||home(g,p))return false;
-   p.target=null;p.move=null;p.recall=round(g.time+6);p.walking=false;return true;
+   p.target=null;p.move=null;p.recall=round(g.time+g.field.recallSeconds);p.route=null;p.walking=false;return true;
   case 'ping':
    if(!Number.isInteger(msg.i)||!PINGS[msg.i]||!Number.isFinite(msg.x)||!Number.isFinite(msg.y))return false;
    g.pings.push({team:p.team,by:p.name,i:msg.i,t:g.time,id:++g.seq,x:clamp(msg.x,0,g.field.w),y:clamp(msg.y,0,g.field.h)});
@@ -735,8 +735,8 @@ export function tick(g,dt=STEP){
   }
   if(p.recall){
    if(p.recall<=g.time){
-    visual(g,'summon',p,p,'귀환',92);Object.assign(p,baseSpot(g,p.team,p.seat));
-    p.recall=0;p.step=1;p.route=null;visual(g,'summon',p,p,'',92)
+    visual(g,'departure',p,p,'',92);Object.assign(p,baseSpot(g,p.team,p.seat));
+    p.recall=0;p.step=1;p.route=null;visual(g,'arrival',p,p,'귀환',92)
    }
    continue;
   }

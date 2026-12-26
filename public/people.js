@@ -589,7 +589,7 @@ function arms(c,B,m,p,near){
 }
 function apparatus(c,B,m,p,t){
  const {shape,blob,line,oval,grad}=B,i=m.tool,col=m.light,a=p.attack;
- c.save();c.translate(p.far.wrist[0]+4,p.far.wrist[1]+1);c.rotate(.2*a-.07+.04*p.swing);
+ c.save();c.translate(p.far.wrist[0]+4,p.far.wrist[1]+1);c.rotate(.2*a-.07+.04*p.swing+(p.toolRoll||0));
  // A separate hand tool follows the wrist, including during the release.
  const bronze=cloth(c,-6,12,'#543324','#fbd889','#754123','#f3bb70');
  const pulse=1+.12*Math.sin(t*4+i);
@@ -943,10 +943,10 @@ function periodJacket(c,B,m,button){
 
 // Hawking rests against a cushioned head support. The motorized chair carries
 // the seat and screen together. The wheels, head and switch hand move separately.
-function drawHawking(c,m,x,y,scale,t,walking,age,face,sheet){
+function drawHawking(c,m,x,y,scale,t,walking,age,face,sheet,channel){
  const B=brush(c),{oval,shape,blob,line,grad}=B;
  const a=poseAt(t,false,age),run=clamp(+walking||0),turn=run?t*8:0;
- const cast=a.attack,breathe=.44*Math.sin(t*2.24),susp=.53*run*Math.sin(t*11);
+ const cast=Math.max(a.attack,channel>0?.5+.32*Math.sin(channel*14):0),breathe=.44*Math.sin(t*2.24),susp=.53*run*Math.sin(t*11);
  const steel='#8796a5',black='#0e1019',leather='#2c2630',tire='#111420';
  c.save();c.translate(x,y);c.scale((face===-1?-1:1)*scale,scale);c.lineJoin='round';c.lineCap='round';
  oval(3,1,39,6,'#03051280');
@@ -997,6 +997,10 @@ function drawHawking(c,m,x,y,scale,t,walking,age,face,sheet){
  shape('#170f2a','#a2b1c1',1,[-10,-7],[10,-8],[9,6],[-10,6]);
  line('#c9cfd7',1,[-10,-9],[11,-10]);
  const light=1+cast*.75;
+ if(channel>0){
+  for(let j=0;j<5;j++)line('#aef3ff',.9,[-8+3*j,-4],[-8+3*j,1+3*Math.sin(j+channel*24)]);
+  line('#c9afff',1.5,[-8,4],[-8+16*channel,4])
+ }
  oval(0,0,4*light,4*light,'#070619',m.light,1.1);
  oval(0,0,8*light,2*light,null,'#ffbb71',1.1,-.4);
  for(let i=0;i<4;i++)oval(-8+i*2.8,7.6,.66,.66,i?'#818995':m.light);
@@ -1012,15 +1016,14 @@ function drawHawking(c,m,x,y,scale,t,walking,age,face,sheet){
  c.restore()
 }
 
-export function drawFieldUnit(c,id,x,y,scale,t=0,walking=false,age=2,face=1,images,action=-1){
+export function drawFieldUnit(c,id,x,y,scale,t=0,walking=false,age=2,face=1,images,action=-1,channel=0){
  const m=models.get(id);
- if(m)drawResearcher(c,id,x,y,scale,t,walking,age,face,images[m.atlas],action)
+ if(m)drawResearcher(c,id,x,y,scale,t,walking,age,face,images[m.atlas],action,channel)
 }
-export function drawResearcher(c,id,x,y,scale,t=0,walking=false,age=2,face=1,sheet,action=-1){
+export function drawResearcher(c,id,x,y,scale,t=0,walking=false,age=2,face=1,sheet,action=-1,channel=0){
  const m=models.get(id);if(!m||!sheet?.naturalWidth)return;
- if(m.seated){drawHawking(c,m,x,y,scale,t,walking,age,face,sheet);return}
- const B=brush(c),p=poseAt(t,walking,age);
- gesture(p,id,age,action);
+ if(m.seated){drawHawking(c,m,x,y,scale,t,walking,age,face,sheet,channel);return}
+ const B=brush(c),p=motionPose(id,t,walking,age,action,channel);
  c.save();c.translate(x,y);c.scale((face===-1?-1:1)*scale,scale);
  c.lineCap='round';c.lineJoin='round';
  B.oval(0,1,27,5,'#0306146f');
@@ -1038,7 +1041,7 @@ export function drawResearcher(c,id,x,y,scale,t=0,walking=false,age=2,face=1,she
  arms(c,B,m,p,true);
  c.save();
  c.translate(p.lean+5.2*p.attack+1.38*p.swing-2*p.cock,p.rise+.75*p.breath);
- head(c,m,sheet,.035*p.swing+.045*p.attack-.032*p.cock+.011*Math.sin(t*3),0);
+ head(c,m,sheet,.035*p.swing+.045*p.attack-.032*p.cock+.011*Math.sin(t*3)+p.nod,0);
  c.restore();
  apparatus(c,B,m,p,t);
  c.restore()
@@ -1063,7 +1066,7 @@ export function drawModelCard(canvas,id,action='walk',t=0,images,bg){
 }
 
 // Change wrist paths in joint space, leaving the source face, coat and hand tools intact.
-function gesture(p,id,age,action){
+function gesture(p,id,age,action,wind,free){
  if(!p.attack)return;
  const shot=CHIPS[id].shot,j=heroById(id).theme,phase=Math.min(1,age/.4);
  const arc=Math.sin(phase*Math.PI),a=p.attack;
@@ -1073,13 +1076,70 @@ function gesture(p,id,age,action){
   flame:[.14,-.5,1],leaf:[-.28,-1.8,0],cell:[-.24,1.3,2],pair:[-.54,.75,2],
   vapor:[-.63,1.2,1],helix:[-.19,1.87,2],spiral:[-.08,-1.3,0],orbit:[-.07,-1.6,2],pulse:[.07,.98,1]
  })[shot]||[0,.5,1];
- const theta=angle+sweep*(phase-.45)+Math.cos(j*1.33)*.17+([-.05,-.26,.23,-.79][action]||0)*arc;
+ const theta=angle+wind*Math.cos(phase*4.1)+sweep*(phase-.45)+Math.cos(j*1.33)*.17+([-.05,-.26,.23,-.79][action]||0)*arc;
  const reach=31+6*arc-3*Math.sin(j*.92+phase*3),r=p.far;
  for(const arm of [r,p.near]){
-  const far=arm===r,ang=far?theta:[2.28,1.12,.09][brace]+.3*Math.cos(j+phase*5)-(action===3?1.1:0);
+  const far=arm===r,ang=far?theta:[2.28,1.12,.09][brace]+free*Math.sin(phase*4.8)+.3*Math.cos(j+phase*5)-(action===3?1.1:0);
   const length=far?reach:brace===2?35:28;
   arm.wrist[0]+=a*(arm.shoulder[0]+Math.cos(ang)*length-arm.wrist[0]);
   arm.wrist[1]+=a*(arm.shoulder[1]+Math.sin(ang)*length-arm.wrist[1]);
   arm.elbow=joint(arm.shoulder,arm.wrist,21,far?-.95:-.68)
  }
 }
+// Cadence, step length, centre of weight at release, windup angle, free arm sweep.
+// Authored by hero ID, independently of roster sorting and attack categories.
+export const MOTION={
+ newton:[.94,1.06,3,-.66,.73],tesla:[1.04,1.09,5,-.23,-.74],einstein:[.89,.91,-1,-.52,.35],curie:[1.08,.78,3,.18,.84],
+ mendeleev:[.90,.97,4,-.81,.12],lavoisier:[1.02,.92,1,.52,-.55],darwin:[.85,.86,-2,-.63,-.3],mendel:[.96,.89,2,.33,.61],pasteur:[.94,.94,-1,.16,-.49],
+ wegener:[1.07,1.15,6,-.95,.7],hutton:[.93,1.04,5,-.5,-.21],tharp:[1.12,.91,1,.36,.41],
+ young:[1.03,.97,1,-.49,-.95],faraday:[1.08,1.04,5,.27,-.8],bohr:[.98,.91,-2,-.18,.73],maxwell:[.91,1.08,4,-.19,-.6],
+ boyle:[.93,.94,1,.45,.8],lechatelier:[.87,.87,-1,-.13,-.9],hodgkin:[1.03,.84,2,-.28,.92],avogadro:[1.02,1.1,3,.52,.72],
+ schleiden:[.95,.88,3,.62,-.51],ingenhousz:[.97,.98,-1,-.95,.44],mcclintock:[1.07,.88,2,-.8,.64],fleming:[1.05,1.03,5,.34,-.76],
+ lehmann:[.96,.88,2,-.47,.58],lorenz:[.9,.92,-1,.66,.7],kepler:[.92,.96,1,-.6,-.72],hess:[1.04,1.13,5,-.74,-.48],
+ hawking:[1,0,0,0,0],galileo:[.87,.95,1,-.89,.32],rutherford:[.97,1.07,6,.18,-.92],heisenberg:[1.1,1.05,-2,.4,.25],
+ schrodinger:[1.05,.96,-1,-.55,.92],feynman:[1.14,1.15,4,.68,-.8],dalton:[.89,.91,1,-.6,.48],bunsen:[.87,.94,3,.75,.45],
+ arrhenius:[.91,.98,5,-.32,.36],lewis:[1.04,1.03,-2,.43,-.72],joliot:[1.06,.85,4,-.64,.85],hooke:[1.03,.94,-2,.55,-.35],
+ linnaeus:[.92,.89,1,-.82,.52],jenner:[.98,1.01,2,.4,-.9],franklin:[1.1,.92,4,-.22,.94],margulis:[.95,.82,-2,.61,.71],
+ anning:[.94,.88,5,-.98,.53],moho:[.91,1,6,-.88,-.52],koppen:[.86,.9,2,-.69,.29],leavitt:[1.07,.79,-1,-.97,.85],hubble:[1.09,1.12,3,-.44,-.4]
+};
+export function motionPose(id,t,walking,age,action=-1,channel=0){
+ const [tempo,span,recoil,wind,free]=MOTION[id];
+ const p=poseAt(t*tempo,walking,age);
+ const gate=clamp(channel),charge=Math.sin(Math.min(1,gate*4)*Math.PI*.5),surge=gate**3;
+ const lift=charge*Math.sin(gate*5.4),wave=charge*(.65+.35*Math.sin(6*gate));
+ const subject=heroById(id).field;
+ let right=0,left=0;
+ if(charge){
+  // Guide the implosion, meet two reagents, raise the shoots or heave the strata.
+  if(subject==='물리학'){right=-1.38*charge+1.22*surge;left=1.1*charge-1.68*surge}
+  if(subject==='화학'){right=-.42*charge-.38*lift;left=1.68*charge-1.37*surge}
+  if(subject==='생명과학'){right=.4*charge-1.75*gate;left=2.35*charge+1.46*gate}
+  if(subject==='지구과학'){right=.76*charge-2.17*surge;left=2.3*charge+1.8*surge}
+ }
+ const shift=clamp((action===3?1.16:1)*recoil*p.attack-2.6*p.cock+(subject==='지구과학'?3.5*lift:-1.4*charge),-5,6);
+ const drop=(action===3?3.5:1.9)*p.cock+(subject==='지구과학'?5*wave:1.4*lift)+p.stride*.55*Math.sin(t*tempo*24.7);
+ p.lean+=shift;p.rise+=drop;
+ p.toolRoll=wind*p.attack*.32+free*p.cock*.25+right*.38;
+ p.nod=free*p.attack*.06+.1*lift-.1*surge;
+ for(const leg of [p.front,p.back]){
+  const s=leg===p.front?1:-1;
+  leg.foot[0]+=s*(17*p.swing*(span-1)-charge*3);
+  leg.foot[1]-=Math.max(0,s*p.step)*7*(tempo-1);
+  leg.hip[0]+=shift;leg.hip[1]+=drop;
+  leg.knee=joint(leg.hip,leg.foot,25.1,.34+.47*p.stride+.29*p.attack+.23*wave)
+ }
+ for(const arm of [p.near,p.far]){
+  arm.shoulder[0]+=shift;arm.shoulder[1]+=drop;
+  arm.wrist[0]+=shift+(arm===p.near?-(span-1)*p.swing*18:0);
+  arm.wrist[1]+=drop;
+  if(charge){
+   const a=arm===p.far?right:left,r=arm===p.far?34:30;
+   arm.wrist[0]+=charge*(arm.shoulder[0]+r*Math.cos(a)-arm.wrist[0]);
+   arm.wrist[1]+=charge*(arm.shoulder[1]+r*Math.sin(a)-arm.wrist[1])
+  }
+  arm.elbow=joint(arm.shoulder,arm.wrist,21,arm===p.near?-.65:-1);
+ }
+ if(!charge)gesture(p,id,age,action,wind,free);
+ return p
+}
+

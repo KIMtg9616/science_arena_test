@@ -69,12 +69,12 @@ test('15 · copper block makes two independently resolved passes, training contr
  trainSet(g,'freeEnergy',false);p.energy=0;assert.equal(skillStatus(g,p,1),'energy');
  trainSet(g,'energy');assert.equal(p.energy,180)
 });
-test('15 · portal completes at six seconds, movement and damage interrupt it, visible opponents only',()=>{
+test('15 · garden portal completes at four seconds, movement and damage interrupt it, visible opponents only',()=>{
  const {g,p,q}=testWorld();
  assert.ok(!command(g,'p',{type:'recall'}));Object.assign(p,{x:1600,y:900});
- assert.ok(command(g,'p',{type:'recall'}));run(g,45);assert.equal(p.x,1600);command(g,'p',{type:'move',x:1450,y:900});assert.equal(p.recall,0);
+ assert.ok(command(g,'p',{type:'recall'}));run(g,29);assert.equal(p.x,1600);command(g,'p',{type:'move',x:1450,y:900});assert.equal(p.recall,0);
  command(g,'p',{type:'recall'});Object.assign(q,{x:1740,y:900,target:'p'});tick(g);assert.equal(p.recall,0);q.target=null;
- assert.ok(command(g,'p',{type:'recall'}));run(g,59);assert.ok(!canShop(g,p));tick(g);assert.ok(canShop(g,p));assert.equal(p.recall,0);
+ assert.ok(command(g,'p',{type:'recall'}));run(g,39);assert.ok(!canShop(g,p));tick(g);assert.ok(canShop(g,p));assert.equal(p.recall,0);
  assert.equal(teamView(g,0).players.find(o=>o.id==='q'),undefined);
  assert.ok(!command(g,'p',{type:'target',target:'q'}));assert.ok(!command(g,'q',{type:'target',target:'p'}));
 });

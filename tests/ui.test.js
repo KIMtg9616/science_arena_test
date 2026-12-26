@@ -32,11 +32,11 @@ class Element{
  }
 }
 test('standalone game starts offline with embedded art, map and hero selection, and Korean keyboard controls',()=>{
- const temp=fs.mkdtempSync(join(tmpdir(),'arena-v15-')),file=join(temp,'demo.html');
+ const temp=fs.mkdtempSync(join(tmpdir(),'arena-v16-')),file=join(temp,'demo.html');
  try{
   execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/build-demo.js',import.meta.url)),file]);
   const html=fs.readFileSync(file,'utf8');
-  assert.equal(html.match(/data:image\/webp;base64,/g)?.length,11);
+  assert.equal(html.match(/data:image\/webp;base64,/g)?.length,17);
   assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|^import /m);
   const script=new Script(html.split('<script>')[1].split('</script>')[0]);
   const document=new Element(),elements={};
@@ -153,11 +153,24 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   get('lookup').value='멘델레예프';get('lookup').oninput();assert.equal(buttons('shelf').length,1);assert.match(get('entry').innerHTML,/구리 부메랑/);
   get('manual').close();get('gfxBtn').click();assert.equal(buttons('gfxBody').length,5);buttons('gfxBody')[2].click();get('graphics').close();
   buttons('heroGrid').find(b=>b.dataset.hero==='mendeleev').click();
-  get('previewBtn').click();buttons('sampleSkills')[1].click();assert.equal(get('moduleShow').hidden,false);get('moduleShow').onchange({target:{value:'1'}});assert.match(get('spellInfo').innerHTML,/구리 부메랑/);get('spellDialog').close();
+  get('previewBtn').click();buttons('sampleSkills')[1].click();assert.equal(get('moduleShow').hidden,false);get('moduleShow').onchange({target:{value:'1'}});assert.match(get('spellInfo').innerHTML,/구리 부메랑/);
+  assert.match(get('spellInfo').innerHTML,/--art-w1/);assert.equal(buttons('moduleTiles').length,6);
+  buttons('moduleTiles')[5].click();assert.match(get('spellInfo').innerHTML,/헬륨 부력/);
+  assert.match(get('spellInfo').innerHTML,/--art-w4/);
+  buttons('moduleTiles')[0].click();assert.doesNotMatch(get('spellInfo').innerHTML,/헬륨 부력/);
+  get('spellDialog').close();
   get('rangeBtn').click();heartbeat();assert.equal(get('range').hidden,false);assert.match(get('measure').innerHTML,/DPS/);
   assert.equal(buttons('gearBar').length,6);key('KeyP');assert.ok(get('store').open);assert.equal(buttons('shelves').length,18);
+  const shelf=get('shelves').innerHTML;
+  assert.equal((shelf.match(/--art-gear/g)||[]).length,13); // two sale buttons plus eleven items
+  for(let i=0;i<5;i++)assert.ok(shelf.includes('--art-w'+i));
+  assert.equal((get('gearBar').innerHTML.match(/class="artTile/g)||[]).length,6);
+  assert.match(get('entry').innerHTML,/--art-w1/);
   const purchase=id=>{buttons('shelves').find(b=>b.dataset.offer===id).click();assert.match(get('purchase').innerHTML,/구매 확인/);get('buyNow').click();assert.match(get('tradeMsg').textContent,/거래 완료/)};
-  purchase('2-1');assert.match(get('skillbar').innerHTML,/구리 부메랑/);purchase('2-4');assert.doesNotMatch(get('skillbar').innerHTML,/구리 부메랑/);
+  purchase('2-1');assert.match(get('skillbar').innerHTML,/구리 부메랑/);assert.match(get('gearBar').innerHTML,/--art-w1/);assert.match(get('skillbar').innerHTML,/--art-w1/);
+  purchase('2-4');assert.doesNotMatch(get('gearBar').innerHTML,/--art-w1/);
+  assert.match(get('gearBar').innerHTML,/--art-w4/);assert.match(get('skillbar').innerHTML,/--art-w4/);
+  assert.doesNotMatch(get('skillbar').innerHTML,/구리 부메랑/);
   purchase('0-1');purchase('5-0');key('KeyP');assert.ok(!get('store').open);
   key('Digit3','3');assert.match(get('boons').innerHTML,/속도 포션/);
   key('Tab','Tab');assert.equal(get('board').hidden,false);document.listeners.keyup({code:'Tab'});assert.ok(get('board').hidden);

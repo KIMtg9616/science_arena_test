@@ -176,6 +176,26 @@ export class ArenaAudio{
   if(hidden)this.ctx.suspend().catch(()=>{});
   else this.ctx.resume().catch(()=>{});
  }
+ gate(field,seconds){
+  this.endGate(false);
+  const ctx=this.ctx;if(!ctx||this.hidden||this.muted||!this.effects)return;
+  const key='portal-'+field+'-'+seconds;
+  let buf=this.buffers.get(key);
+  if(!buf){
+   const samples=gateSamples(field,seconds);buf=ctx.createBuffer(1,samples.length,SR);
+   buf.getChannelData(0).set(samples);this.buffers.set(key,buf)
+  }
+  const src=ctx.createBufferSource(),gain=ctx.createGain();
+  gain.gain.value=.64;src.buffer=buf;src.connect(gain);gain.connect(this.fx);src.start();
+  this.currentGate={src,gain}
+ }
+ endGate(success=false){
+  if(!this.currentGate)return;
+  const {src,gain}=this.currentGate,t=this.ctx.currentTime;
+  this.currentGate=null;gain.gain.setTargetAtTime(0,t,.012);
+  try{src.stop(t+.055)}catch{}
+  if(success)this.play('pick','newton',0,.45)
+ }
  play(kind,id='newton',slot=0,volume=1,pan=0,mod=''){
   const ctx=this.ctx;if(!ctx||this.hidden||this.muted||!this.effects)return;
   const i=['cast','hit'].includes(kind)?(HEROES.find(h=>h.id===id)?.theme??0):0;
@@ -198,3 +218,32 @@ export class ArenaAudio{
   node.start()
  }
 }
+// Procedural sound effects. Duration follows the current map's recall rule.
+// The noise field is deterministic so clients and the training preview share a timbre.
+export function gateSamples(subject,seconds){
+ const count=Math.ceil(SR*seconds),out=new Float32Array(count);
+ let seed=83271,low=0,mid=0,ph=0;
+ for(let j=0;j<count;j++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const t=j/SR,k=t/seconds,n=seed/2147483648-1;
+  low+=.028*(n-low);mid+=.26*(n-mid);
+  const amp=Math.min(1,t*12,(seconds-t)*20)*(.44+.56*k);
+  let val;
+  if(subject==='물리학'){
+   ph+=TAU*(227-149*k+19*sin(k*18))/SR;
+   val=.18*sin(ph+2.4*sin(ph*.52))+.17*low+.13*sin(ph*2.02)*(1-k)
+  }else if(subject==='화학'){
+   const idx=Math.floor(t*7.1),v=t*7.1-idx;
+   val=.55*(mid-low)*(.6+.4*sin(t*15))+.43*Math.exp(-5*v)*sin(v*(470+80*sin(idx*3.3)+v*270))
+  }else if(subject==='생명과학'){
+   ph+=TAU*(440+255*sin(k*9)+260*k+24*sin(t*28))/SR;
+   val=.14*sin(ph)*(.64+.36*sin(k*38))+.29*mid*(.55+.45*sin(k*45))+.15*low
+  }else{
+   const v=t*4.2%1;ph+=TAU*(64+12*sin(k*11)+24*k)/SR;
+   val=.19*sin(ph)+.92*low+.22*(mid-low)*Math.exp(-8*v)+.27*sin(83*v-36*v*v)*Math.exp(-5*v)
+  }
+  out[j]=Math.tanh(val*amp)
+ }
+ return out
+}
+

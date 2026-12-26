@@ -365,3 +365,74 @@ dialog#graphics{width:min(620px,92vw)}
 #moduleShow{max-width:48%;padding:7px 11px;border-color:#4b7a88;color:#abf2de;font-size:13px}
 #battleField #range:not([hidden])~#boons{left:228px}
 #gearArea button:focus-visible,#mapMode button:focus-visible,.vDialog button:focus-visible{outline:2px solid #80f2df}
+
+/* V16 — Recall stays readable even when the camera is elsewhere. */
+#travel{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);padding:10px 16px;width:min(315px,40%);background:linear-gradient(90deg,#061223db,#051326f8,#061223db);border:1px solid #8196aa73;border-radius:7px;pointer-events:none;z-index:3;box-shadow:0 5px 24px #0311228a}
+#travel>div:first-child{display:flex;justify-content:space-between;font:600 13px/1.55 system-ui;color:var(--gate);font-variant-numeric:tabular-nums}
+.progressRail{position:relative;border-radius:4px;height:5px;margin-top:6px;background:#24354c}
+#travelFill{display:block;background:linear-gradient(90deg,var(--gate),#fff);box-shadow:0 0 11px var(--gate);border-radius:4px;height:100%;transform-origin:left;transition:transform .10s linear}
+#recallPose{color:#8ce5db}
+
+
+/* 연구소의 그림과 장착 슬롯은 동일한 아틀라스를 사용한다. */
+#store.vDialog{width:min(1090px,96vw);padding:clamp(12px,2.25vh,25px) clamp(12px,2vw,24px) 10px;
+ background:radial-gradient(ellipse at 75% 0%,#16344373,transparent 60%),linear-gradient(130deg,#14263b,#0b1626 58%,#081220);
+ box-shadow:0 30px 100px #000b,inset 0 0 0 4px #0a1521,inset 0 0 0 5px #c9ac6833;border:1px solid #b19b6b;border-radius:12px}
+#store::backdrop{background:#020810b8}
+#store .dialogBar{margin-bottom:10px}
+#store .dialogBar h2{letter-spacing:.045em;color:#ffe5b0;font-size:21px}
+#money{font-variant-numeric:tabular-nums}
+#shopIntro{padding:8px 12px;background:linear-gradient(100deg,#091727,#0c2433);border-left:2px solid #c59d53}
+#shopIntro .artTile{box-shadow:0 0 0 1px #ffd68677}
+#shopIntro strong{margin-left:auto;font-weight:600}
+.market h3{color:#ece8d8;display:flex;align-items:baseline;gap:4px}
+.market h3:after{content:'';display:block;flex:1;margin-left:9px;height:1px;background:linear-gradient(90deg,#8773557a,transparent);align-self:center}
+.market .lot{--edge:#61bfb4;position:relative;display:flex;gap:clamp(5px,.74vw,10px);align-items:center;min-height:84px;padding:8px;
+ background:linear-gradient(106deg,#233c54,#101e30 85%);box-shadow:0 3px 6px #01081d44,inset 0 1px #ffffff0b;transition:border-color .1s,box-shadow .1s}
+.market .tier1{--edge:#aab2c4}.market .tier2{--edge:#4edbbe}.market .tier3{--edge:#8caeff}
+.market .tier4{--edge:#f0bd70;background:linear-gradient(108deg,#443142,#191c31 86%)}
+.market .sale{--edge:#9d8570;background:linear-gradient(125deg,#282735,#161c2b)}
+.market .pots .lot:nth-child(1){--edge:#ee756d}.market .pots .lot:nth-child(2){--edge:#608eff}
+.market .pots .lot:nth-child(3){--edge:#5fd793}
+.market .lot .relic,#purchase .relic,#entry .relic,#spellInfo .relic{
+ position:static;display:block;flex:none;width:clamp(43px,4.35vw,56px);aspect-ratio:1;border-radius:7px;background-color:#080b1a;box-shadow:0 0 0 1px var(--edge,#c7a775),0 4px 8px #0408156b}
+.market .lot .spec{min-width:0;flex:1;line-height:1.34}
+.market .spec b,.market .spec small{display:block;word-break:keep-all;overflow-wrap:anywhere}
+.market .spec b{color:#faf5e9;letter-spacing:-.035em}
+.market .spec span{font-size:12px;color:#ffcc72;font-variant-numeric:tabular-nums}
+.market .spec small{display:block;min-height:1.35em;font-size:11.5px;letter-spacing:-.025em;margin:2px 0}
+.market .lot.blocked .spec span{color:#a3b3c7}
+.market button.lot.worn{border-color:#6ff1c2}.market .lot.worn span,.market .spec em{color:#8dffdb}
+.market .spec em{padding:0 3px;border-radius:3px;line-height:16px;background:#164139;white-space:nowrap}
+#store .marketRow .lot.chosen,#store .marketRow .lot:focus-visible,#store .marketRow .lot:hover{
+ border-color:#ffda85;background:linear-gradient(125deg,#3d4757,#26384a);box-shadow:0 2px 12px #0007,inset 0 0 0 1px #f9e29877}
+#purchase{z-index:1;border-radius:5px;background:#091726}
+#purchase>div{flex:1;word-break:keep-all}
+#purchase>button{flex:none;min-width:112px;padding:10px 14px}
+#entry .bookItem{display:flow-root;min-height:60px;padding:10px;border:1px solid #284457;border-radius:7px;background:#0c1f31}
+#entry .relic,#spellInfo .relic{float:left;width:48px;margin:1px 13px 4px 0}
+#spellInfo{display:flow-root}
+#gearBar button[data-slot]{padding:3px 1px;position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;gap:1px;background:#101d2e}
+#gearBar button[data-slot] .relic{position:static;width:30px;height:30px;display:block;border-radius:4px;box-shadow:0 0 0 1px #ad9e78}
+#gearBar button.empty .relic{opacity:.39;filter:grayscale(.85)}
+#gearBar button[data-slot] small{margin:0;order:-1;line-height:1.2}
+#gearBar button[data-slot] b{max-width:100%;font-size:10px;line-height:1.3}
+#gearBar button[data-slot]:hover{background:#293c4e}
+@media(max-height:780px){
+ #store .market h3{margin:6px 0 3px}#store .lot{min-height:68px;padding:5px 7px}
+ #store .dialogBar{margin-bottom:6px}#shopIntro{padding:6px 9px}#purchase{padding:7px 10px}
+ #purchase .relic,.market .lot .relic{width:45px}#gearBar button[data-slot] .relic{width:25px;height:25px}
+}
+@media(max-width:1040px){#store .lot{padding:5px;gap:6px}.market .lot .relic{width:36px}.market .lot b{font-size:12px}.market .spec em{display:none}}
+@media(max-width:865px){#store .marketRow{grid-template-columns:repeat(2,minmax(0,1fr))}.market h3{display:block}#purchase{position:sticky;bottom:-2px}.market .spec em{display:inline-block}#store #shopIntro strong{display:none}#store .lot small{font-size:11px}}
+@media(max-width:520px){#store .lot{min-height:74px;padding:5px;gap:6px}#purchase .relic,.market .spec em{display:none}#purchase{flex-wrap:wrap;gap:4px}#purchase>div{flex:1 1 150px}#purchase>button{min-width:auto;padding:7px}#gearBar button[data-slot] b{font-size:9px}}
+
+
+#moduleTiles:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:0 0 9px}
+#moduleTiles button{display:flex;align-items:center;gap:7px;padding:5px;background:linear-gradient(115deg,#162f40,#0c1b2a);font-size:12px;line-height:1.27;text-align:left;word-break:keep-all;overflow-wrap:anywhere;color:#c6d8e6}
+#moduleTiles .relic{position:static;width:34px;height:34px;border-radius:4px;flex:none}
+#moduleTiles button:hover,#moduleTiles button[aria-pressed=true]{color:#ffe6aa;border-color:#ebbd72;background:linear-gradient(120deg,#463d32,#1e2938)}
+#moduleTiles:not([hidden])+#spellCanvas{max-height:43dvh}
+@media(max-width:720px){#moduleTiles:not([hidden]){grid-template-columns:repeat(3,1fr)}#moduleTiles .relic{width:26px;height:26px}}
+#moduleTiles[hidden],#travel[hidden]{display:none}
+

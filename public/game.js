@@ -3,7 +3,7 @@ import {createRoomChat} from './chat.js';
 import {drawModelCard} from './people.js';
 import {ArenaAudio} from './audio.js';
 import {teamView,canShop,activeSkills,makePractice,trainSet,protectedCore,areaPower,AIM_NAMES,spreadPercent,RECOVERY,recoveryRate,HEROES,PLAYFIELDS,heroById,fieldById,makeGame,command,tick,snapshot,teamName,MAX_LEVEL,MAX_TIME,ENERGY_CAP,SKILL_RULES,ROBOT_REWARD,xpRequired,skillStatus,skillFeedback,EFFECTS} from './engine.js';
-import {sampleField,sampleShot,prepareShot,showSpellSample,Painter,SPRITES,textureReady,atlasCss,portraitCss,scientistIndex,iconFor,palette,TEAM} from './art.js';
+import {researchIcon,showRecall,schoolFor,sampleField,sampleShot,prepareShot,showSpellSample,Painter,SPRITES,textureReady,atlasCss,portraitCss,scientistIndex,iconFor,palette,TEAM} from './art.js';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scene=new Painter($('arena'),$('mini')), offline=location.protocol==='file:'||!!globalThis.ARENA_DATA;
 for(const [key,img] of Object.entries(SPRITES))document.documentElement.style.setProperty('--art-'+key,'url("'+img.src+'")');
@@ -15,11 +15,12 @@ const names=HEROES.map(h=>h.fullName);
 const fullNamesEN=HEROES.map(h=>h.english);
 const portraitHtml=id=>'<span class="artTile" style="'+portraitCss(id)+'" aria-hidden="true"></span>';
 const tileHtml=(name,i,cls='')=>'<span class="artTile '+cls+'" style="'+atlasCss(name,i)+'" aria-hidden="true"></span>';
+const researchTile=(id,slot,n,extra='')=>tileHtml(...researchIcon(id,slot,n),'relic '+extra);
 let pickId='newton',mapId='grove',category='전체',skillPreview=0;
 let gameMode='',room=null,meId=null,token='',sock=null,engine=null,loop=null,current=null,retry=0,leaving=false,stopTick=false,ended=false,matchNumber=0;
 let lockId=null,focusId=null,hoverPoint=null,ground=null,heroShown='',skillButtons=[],latestEvent=0,latestFx=0,feedbackTimer,eventTimer,tipTimer;
 let watching=false,viewer=null,watchRequest=false,heroW=-1,pingMode=-1,latency=null,packet=0,pendingDeal=null,shopCache='',pendingOrder=false;
-let boardDown=false,lastFrameAt=0,fps=0,since=0,frames=0,low=0,errors=0;
+let boardDown=false,lastFrameAt=0,nextFrameAt=0,fps=0,since=0,frames=0,low=0,errors=0;
 const volume=(key,def)=>Math.min(100,Math.max(0,Number(getStored(key,def))||0));
 const mix=new ArenaAudio(volume('SA6-music',32),volume('SA6-effects',76),getStored('SA6-mute','no')==='yes');
 function setupAudio(){mix.unlock()}
@@ -107,21 +108,31 @@ function changeLab(manual){
 function previewSpell(i,w=-1){
  previewW=w;
  $('moduleShow').hidden=i!==1;
+ const tiles=$('moduleTiles');tiles.hidden=i!==1;
+ if(i!==1)tiles.innerHTML='';
  if(i===1){
   $('moduleShow').innerHTML='<option value="-1">기본 W</option>'+CHIPS[pickId].items.map((a,j)=>'<option value="'+j+'">'+a.item+' · '+a.name+'</option>').join('');
-  $('moduleShow').value=String(w)
+  $('moduleShow').value=String(w);
+  const choices=[{item:'기본 W',name:heroById(pickId).skills[1].name},...CHIPS[pickId].items];
+  tiles.innerHTML=choices.map(({item,name},j)=>'<button data-module="'+(j-1)+'" title="'+esc(item+' · '+name)+'" aria-pressed="'+(w===j-1)+'">'+
+   researchTile(pickId,2,j-1)+'<span>'+esc(item)+'</span></button>').join('');
+  for(const b of tiles.querySelectorAll('button'))b.onclick=()=>{
+   const idx=+b.dataset.module;
+   previewSpell(1,idx);tiles.querySelectorAll('button')[idx+1]?.focus({preventScroll:true})
+  }
  }
  const h=heroById(pickId),manual=!!lab?.manual&&activeSkills({hero:pickId,w})[i].mode!=='instant';
  showAbility(i);changeLab(manual);
  $('spellInfo').innerHTML=$('ability').innerHTML;
  if(w>=0){
-  const a=lab.set.s;$('spellInfo').innerHTML='<b>W　'+a.name+' · '+AIM_NAMES[a.mode]+'</b><div>'+a.desc+' · 30 EN · '+a.cd+'초</div>';
+  const a=lab.set.s;$('spellInfo').innerHTML=researchTile(pickId,2,w)+'<b>W　'+a.name+' · '+AIM_NAMES[a.mode]+'</b><div>'+a.desc+' · 30 EN · '+a.cd+'초</div>';
   $('principle').textContent=a.principle
  }
  $('spellTitle').textContent=h.name+' · 스킬 미리보기';
  for(const b of $('sampleSkills').querySelectorAll('button')){
   const selected=Number(b.dataset.preview)===i;
   b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));
+  if(+b.dataset.preview===1){b.innerHTML=researchTile(pickId,2,w)+'<span class="key">W</span>';b.title=w<0?h.skills[1].name:CHIPS[pickId].items[w].name;b.setAttribute('aria-label','W · '+b.title)}
  }
  syncScene()
 }
@@ -168,13 +179,19 @@ $('spellCanvas').addEventListener('wheel',e=>{
 },{passive:false});
 let modelFrame=0,poseTime=0,poseMode='walk',lastStrike=-1;
 function choosePose(mode){
- poseMode=mode;poseTime=performance.now();lastStrike=-1;
+ mix.endGate?.(false);poseMode=mode;poseTime=performance.now();lastStrike=-1;
  for(const btn of document.querySelectorAll('#modelDialog [data-pose]'))btn.setAttribute('aria-pressed',String(btn.dataset.pose===mode));
 }
 function animateModel(now){
  if(!$('modelDialog').open)return;
  const t=Math.max(0,(now-poseTime)/1000);
- drawModelCard($('modelCanvas'),pickId,poseMode,t,SPRITES,SPRITES[mapId]);
+ if(poseMode==='recall'){
+  const dur=fieldById(mapId).recallSeconds,idx=Math.floor(t/(dur+1.1));
+  if(idx!==lastStrike){lastStrike=idx;mix.gate?.(heroById(pickId).field,dur)}
+  if(t-idx*(dur+1.1)>=dur)mix.endGate?.(true);
+  showRecall($('modelCanvas'),pickId,mapId,t)
+ }
+ else drawModelCard($('modelCanvas'),pickId,poseMode,t,SPRITES,SPRITES[mapId]);
  if(poseMode==='attack'&&t%1.4>=.35&&Math.floor(t/1.4)!==lastStrike){
   lastStrike=Math.floor(t/1.4);sound('hit',0,pickId)
  }
@@ -183,6 +200,7 @@ function animateModel(now){
 for(const btn of document.querySelectorAll('#modelDialog [data-pose]'))btn.onclick=()=>choosePose(btn.dataset.pose);
 $('modelBtn').onclick=()=>{
  const h=heroById(pickId),name=names[scientistIndex(pickId)];
+ $('recallPose').textContent='귀환 · '+fieldById(mapId).recallSeconds+'초';
  const seated=h.id==='hawking';
  $('modelTitle').textContent=name+' · 전장 모습';
  $('fieldType').textContent=seated?'호킹이 전동 휠체어로 이동하고 화면을 통해 공격하는 동작을 확인할 수 있습니다.':'전장에서 '+h.name+'의 걷기와 기본 공격 동작을 확인할 수 있습니다.';
@@ -197,7 +215,7 @@ $('modelBtn').onclick=()=>{
  $('bioLink').hidden=!h.source;if(h.source)$('bioLink').href=h.source;
  $('modelDialog').showModal();choosePose('walk');syncScene();animateModel(poseTime);
 };
-$('modelDialog').addEventListener('close',()=>{cancelAnimationFrame(modelFrame);syncScene()});
+$('modelDialog').addEventListener('close',()=>{cancelAnimationFrame(modelFrame);mix.endGate?.(false);syncScene()});
 $('previewBtn').onclick=()=>{
  $('sampleSkills').innerHTML=$('heroDetail').innerHTML;
  for(const b of $('sampleSkills').querySelectorAll('button'))b.onclick=()=>previewSpell(+b.dataset.preview);
@@ -253,7 +271,7 @@ $('resetRoster').onclick=()=>{category='전체';$('roleFilter').value='전체';n
 function drawMaps(){
  const observer=room&&room.host!==meId;
  $('maps').innerHTML=PLAYFIELDS.map(m=>'<button style="--map-art:var(--art-'+m.id+')" class="mapChoice '+(mapId===m.id?'selected':'')+'" data-map="'+m.id+'" aria-pressed="'+(mapId===m.id)+'" '+(observer?'disabled':'')+'><strong>'+m.name+'</strong><small>'+m.routes.length+'개 공격로 · '+(m.camps.length?'몬스터 '+m.camps.length+'마리':'몬스터 없음')+'</small><i></i></button>').join('');
- $('mapHint').textContent=fieldById(mapId).hint;
+ $('mapHint').textContent=fieldById(mapId).hint+'  ·  귀환 '+fieldById(mapId).recallSeconds+'초';
  for(const b of $('maps').querySelectorAll('button'))b.onclick=()=>{if(observer)return;mapId=b.dataset.map;drawMaps();sound('select');if(room)send({type:'map',map:mapId})}
 }
 function teamHtml(list,t,results=false){
@@ -395,7 +413,7 @@ function makeConsole(p){
  heroShown=p.hero;heroW=p.w;
  const h=heroById(p.hero);
  $('playerHud').innerHTML='<div class="artTile avatar" style="'+portraitCss(p.hero)+'"><b id="pLevel"></b></div><div class="meters"><div class="meterTitle"><span>'+h.name+'</span><small id="pStats"></small></div><div class="meter hp"><i id="hpFill"></i><div class="resource-label"><span>HP</span><span id="hpText"></span></div></div><div class="meter en"><i id="enFill"></i><div class="resource-label"><span id="rate">EN</span><span id="enText"></span></div></div><div class="meter xp" id="xpMeter"><i id="xpFill"></i></div></div>';
- $('skillbar').innerHTML=activeSkills(p).map((a,i)=>'<div class="skillSlot"><button class="skill-btn" data-skill="'+i+'" aria-label="'+a.key+' '+a.name+'">'+tileHtml('icons',iconFor(h.id,i))+'<span class="inside"></span><span class="key">'+a.key+'</span></button><div class="slotStatus"></div><small>'+a.energyCost+' EN</small></div>').join('');
+ $('skillbar').innerHTML=activeSkills(p).map((a,i)=>'<div class="skillSlot"><button class="skill-btn" data-skill="'+i+'" aria-label="'+a.key+' '+a.name+'">'+(i===1&&p.w>=0?researchTile(p.hero,2,p.w):tileHtml('icons',iconFor(h.id,i)))+'<span class="inside"></span><span class="key">'+a.key+'</span></button><div class="slotStatus"></div><small>'+a.energyCost+' EN</small></div>').join('');
  skillButtons=[...$('skillbar').querySelectorAll('button')];
  skillButtons.forEach((b,i)=>{
   let pressed=false;const tip=()=>showSkillInfo(i);
@@ -428,7 +446,7 @@ function hud(p){
  putText($('rate'),p.energy>=ENERGY_CAP?'EN MAX':charge?'EN +'+charge+'/s':'EN');
  $('rate').classList.toggle('fast',charge===RECOVERY.base);
  $('base').classList.toggle('charging',charge===RECOVERY.base);
- $('base').title=charge===RECOVERY.base?'기지 충전 중 · 초당 '+charge+' EN':'포탈 귀환 (B)';
+ $('base').title=charge===RECOVERY.base?'기지 충전 중 · 초당 '+charge+' EN':m.recallSeconds+'초 포탈 귀환 (B)';
  $('xpFill').style.width=(p.level===MAX_LEVEL?100:100*p.xp/xpRequired(p.level))+'%';
  $('xpMeter').title=p.level===MAX_LEVEL?'최대 레벨':'경험치 '+p.xp+' / '+xpRequired(p.level);
  const h=heroById(p.hero);
@@ -669,7 +687,7 @@ $('base').onclick=()=>{
  if(canShop(current,p)){flash('이미 아군 보호 구역에 있습니다.');return}
  cancelAim();closePing();clearLock();ground=null;scene.click=null;
  if(p.recall){send({type:'stop'});return}
- if(send({type:'recall'})){centerCam();flash('포탈을 여는 중 · 이동, 공격, 피격 시 취소',1650);sound('charge')}
+ if(send({type:'recall'})){centerCam();$('battleFeedback').hidden=true}
 };
 function stopOrders(){cancelAim();clearLock();ground=null;scene.click=null;send({type:'stop'})}
 document.addEventListener('keydown',e=>{
@@ -713,13 +731,14 @@ function measurePing(){
 }
 window.setInterval?.(measurePing,2400);
 function resetPanels(){
+ $('travel').hidden=true;$('travel').dataset.until='';mix.endGate?.(false);
  closePing();showBoard(false);pendingDeal=null;pendingOrder=false;shopCache='';
  for(const id of ['store','manual','graphics'])if($(id).open)$(id).close();
  for(const id of ['recap','range'])$(id).hidden=true;
  scene.pan=null;scene.free=null;scene.zoom=1;viewer=null;
 }
 function initPanels(p){
- lastFrameAt=frames=fps=low=errors=0;since=performance.now();scene.options={...graphics};
+ nextFrameAt=lastFrameAt=frames=fps=low=errors=0;since=performance.now();scene.options={...graphics};
  $('range').hidden=!current.lab;$('signal').hidden=watching||!!current.lab;
  $('base').hidden=watching||!!current.lab;$('roomChat').hidden=watching||!!current.lab;
  $('shopBtn').hidden=watching;
@@ -782,7 +801,20 @@ for(const b of document.querySelectorAll('[data-lab]'))b.onclick=()=>train(b.dat
 $('labShop').onclick=()=>openMarket();
 function hudExtra(p){
  putText($('scoreBtn'),(watching?'관전 · 청록':'킬 / 어시 / 데스')+'　'+[p.kills,p.assists,p.deaths].join(' / ')+'　Tab');
- if(!watching&&!current.lab)changeHtml($('base'),p.recall>current.time?'취소 <kbd>B</kbd>':'귀환 <kbd>B</kbd>');
+ const dur=fieldById(current.map).recallSeconds,recalling=p.recall>current.time;
+ if(!watching&&!current.lab)changeHtml($('base'),recalling?'취소 <kbd>B</kbd>':'귀환 '+dur+'초 <kbd>B</kbd>');
+ const channel=$('travel');
+ channel.hidden=!recalling;
+ if(recalling){
+  const theme=schoolFor(p.hero);
+  if(channel.dataset.until!==String(p.recall)&&!watching)mix.gate?.(heroById(p.hero).field,dur);
+  channel.dataset.until=String(p.recall);
+  channel.style.setProperty('--gate',theme.tint);
+  putText($('travelName'),theme.title+' · 귀환');putText($('travelLeft'),(p.recall-current.time).toFixed(1)+'초');
+  $('travelFill').style.transform='scaleX('+Math.max(0,1-(p.recall-current.time)/dur)+')';
+ }else if(channel.dataset.until){
+  channel.dataset.until='';mix.endGate?.(canShop(current,p)&&p.hp>0)
+ }
  putText($('cam'),scene.free?'자유 시점 · Y':'시점 고정 · Y');
  putText($('matchMode'),current.lab?'연습장':watching?'관전':fieldById(current.map).name);
  if(current.lab){
@@ -804,7 +836,7 @@ function hudExtra(p){
  putText($('shopBtn'),(current.lab?'연습 상점':avail?'상점':'상점 · 기지 구매')+'  P　'+p.rp+' RP');
  const contents=[...p.gear.map(n=>RANKS[n]),p.w<0?'기본':CHIPS[p.hero].items[p.w].item,...p.bag.map(n=>'×'+n)];
  const bar=$('gearBar');
- const html=contents.map((v,i)=>'<button data-slot="'+i+'" class="'+(i<2&&!p.gear[i]||i>=3&&!p.bag[i-3]?'empty':'')+'" title="'+(i===2?activeSkills(p)[1].name:i>2?POTIONS[i-3][2]+' · 구매 '+p.bought[i-3]+'/2':SLOTS[i]+' '+BOOST[p.gear[i]]+'%')+'"><small>'+(i<3?'':(i-2)+' ')+SLOTS[i]+'</small><b>'+v+'</b></button>').join('');
+ const html=contents.map((v,i)=>'<button data-slot="'+i+'" class="'+(i<2&&!p.gear[i]||i>=3&&!p.bag[i-3]?'empty':'')+'" title="'+esc(SLOTS[i]+' · '+v+' / '+(i===2?activeSkills(p)[1].name:i>2?POTIONS[i-3][2]+' · 구매 '+p.bought[i-3]+'/2':SLOTS[i]+' '+BOOST[p.gear[i]]+'%'))+'">'+researchTile(p.hero,i,i<2?(p.gear[i]||1):p.w)+'<small>'+(i>2?(i-2)+' ':'')+SLOTS[i]+'</small><b>'+v+'</b></button>').join('');
  if(bar.dataset.html!==html){
   bar.lastMarkup=null;
   bar.dataset.html=html;bar.innerHTML=html;
@@ -836,11 +868,18 @@ function market(p){
  $('shopIntro').innerHTML=portraitHtml(p.hero)+'<div><b>'+h.name+' 추천　'+(armor?'방어력':'공격력')+' 장비 · '+fav.item+'</b><small>'+fav.name+' · '+fav.desc+'</small></div><strong>'+(lab?'연습용':allowed?'구매 가능':'보호 구역에서만 구매')+'</strong>';
  const card=(slot,n)=>{
   const d=offer(p,slot,n,lab),tag=slot===2?(n===spec.fav?'추천':''):slot<2&&n===1&&slot===Number(armor)?'추천':'';
-  const cost=(d.cost<0?'+':'')+Math.abs(d.cost)+' RP';
-  return '<button class="lot '+(pendingDeal?.slot===slot&&pendingDeal.n===n?'chosen':'')+'" data-offer="'+slot+'-'+n+'"><b>'+d.title+'</b><small>'+(slot===2?spec.items[n].name:d.desc)+'</small><span>'+(d.problem==='장착 중'?'장착 중':cost)+'</span><em>'+(d.problem!=='장착 중'&&d.problem||tag)+'</em></button>'
+  const sale=slot<2&&!n,grab=d.problem==='장착 중',chosen=pendingDeal?.slot===slot&&pendingDeal.n===n;
+  const price=lab?'무료':(d.cost<0?'+':'')+Math.abs(d.cost)+' RP';
+  const brief=slot===2?spec.items[n].name:sale?'55% 환급':d.desc.split(' · 판매')[0];
+  const hint=d.title+' · '+d.desc+' / '+price+(d.problem?' · '+d.problem:'')+(tag?' · '+tag:'');
+  const note=grab?'장착 중':sale&&!p.gear[slot]?'빈 슬롯':price;
+  const badge=tag&&!grab?'<em>추천</em>':'';
+  const state=[chosen?'chosen':'',grab?'worn':'',d.problem?'blocked':'',sale?'sale':'',slot<2?'tier'+n:''].join(' ');
+  return '<button class="lot '+state+'" data-offer="'+slot+'-'+n+'" aria-pressed="'+chosen+'" title="'+esc(hint)+'" aria-label="'+esc(hint)+'">'+
+   researchTile(p.hero,slot,n)+'<div class="spec"><b>'+d.title+'</b><small>'+brief+'</small><span>'+note+'</span>'+badge+'</div></button>'
  };
  $('shelves').innerHTML=[0,1].map(i=>'<h3>'+SLOTS[i]+' 장비 <small>현재 '+RANKS[p.gear[i]]+' · '+BOOST[p.gear[i]]+'%</small></h3><div class="marketRow">'+[1,2,3,4,0].map(n=>card(i,n)).join('')+'</div>').join('')+
- '<h3>W 연구 아이템 <small>Lv.3 · 교체당 300 RP · 현재 '+activeSkills(p)[1].name+'</small></h3><div class="marketRow chips">'+spec.items.map((_,i)=>card(2,i)).join('')+'</div>'+
+ '<h3>W 연구 아이템 <small>Lv.3 · '+(lab?'무료 교체':'교체당 300 RP')+' · 현재 '+activeSkills(p)[1].name+'</small></h3><div class="marketRow chips">'+spec.items.map((_,i)=>card(2,i)).join('')+'</div>'+
  '<h3>소비 아이템 <small>'+(lab?'보유 한도 각 2개':'생존 중 구매 횟수 · 체력 '+p.bought[0]+'/2 · 에너지 '+p.bought[1]+'/2 · 속도 '+p.bought[2]+'/2')+'</small></h3><div class="marketRow pots">'+[3,4,5].map(i=>card(i,0)).join('')+'</div>';
  for(const b of $('shelves').querySelectorAll('[data-offer]'))b.onclick=()=>{
   if(pendingOrder)return;
@@ -849,11 +888,11 @@ function market(p){
  };
  const panel=$('purchase');
  if(!pendingDeal||pendingDeal.rev!==p.rev){
-  pendingDeal=null;panel.innerHTML='<div><b>품목을 선택하면 결제 내역이 표시됩니다.</b><small>승급은 차액 결제 · 장비 판매 시 정가의 55% 환급 · W와 포션은 판매 불가</small></div>';return
+  pendingDeal=null;panel.innerHTML=tileHtml('gear',11,'relic')+'<div><b>품목을 선택하면 효과와 결제 금액을 확인할 수 있습니다.</b><small>승급은 차액 결제 · 장비 판매 시 정가의 55% 환급 · W와 포션은 판매 불가</small></div>';return
  }
  const {slot,n,rev}=pendingDeal,d=offer(p,slot,n,lab),it=slot===2?spec.items[n]:null;
  const verdict=d.problem||(!allowed?'기지로 귀환':pendingOrder?'확인 중':'');
- panel.innerHTML='<div><b>'+(d.previous?d.previous+' → ':'')+d.title+'</b>　'+d.desc+'<small>'+(it?AIM_NAMES[it.mode]+' · '+it.cd+'초 · 30 EN · 기존 효과 교체, 남은 쿨타임 유지　':'')+'잔액 '+p.rp+' → '+(p.rp-d.cost)+' RP</small></div><button id="buyNow" class="primary" '+(verdict?'disabled':'')+'>'+(verdict||(slot<2&&!n?'판매 확인':'구매 확인'))+'</button>';
+ panel.innerHTML=researchTile(p.hero,slot,n)+'<div><b>'+(d.previous?d.previous+' → ':'')+d.title+'</b>　'+d.desc+'<small>'+(it?AIM_NAMES[it.mode]+' · '+it.cd+'초 · 30 EN · 기존 효과 교체, 남은 쿨타임 유지　':'')+(lab?'연습용 무료':p.rp<d.cost?(d.cost-p.rp)+' RP 부족':'잔액 '+p.rp+' → '+(p.rp-d.cost)+' RP')+'</small></div><button id="buyNow" class="primary" '+(verdict?'disabled':'')+'>'+(verdict||(slot<2&&!n?'판매 확인':'구매 확인'))+'</button>';
  $('buyNow').onclick=()=>{
   if(verdict||pendingOrder||!pendingDeal)return;
   pendingOrder=true;const ok=send({type:'trade',slot,n,rev});
@@ -864,7 +903,7 @@ function market(p){
 const keys=[
  ['전장 좌클릭','바닥은 이동 · 적, 몬스터는 해당 대상 고정 및 기본 공격'],['Space / S / F','선택한 적 공격 / 정지 및 고정 해제 / 보이는 적 로봇 추적'],
  ['Q W E R','레벨 2 · 3 · 4 · 6에 해금. 즉시 발동 또는 조준 후 좌클릭'],['조준 중 휠 / − +','범위 조절 · 우클릭, 같은 키, Esc로 조준 취소'],
- ['방향키','캐릭터 이동'],['B','6초 포탈 귀환 · 한 번 더 누르면 취소'],['P','상점 열기 / 닫기 · 아군 보호 구역에서 결제'],['1 2 3','체력 · 에너지 · 속도 포션 사용'],
+ ['방향키','캐릭터 이동'],['B','포탈 귀환 · 가속교 2초, 정원 4초, 협곡 6초 · 다시 눌러 취소'],['P','상점 열기 / 닫기 · 아군 보호 구역에서 결제'],['1 2 3','체력 · 에너지 · 속도 포션 사용'],
  ['Tab','누르는 동안 전적표 · 상단 개인 점수 클릭으로 고정'],['Y / C','고정·자유 시점 전환 / 내 위치로 복귀'],['휠 / 화면 가장자리','시점 확대·축소 / 자유 시점에서 화면 이동'],
  ['M / 미니맵','전체 보기 / 좌클릭으로 시점 이동, 우클릭으로 캐릭터 이동'],['G','팀 신호 선택 후 전장 또는 미니맵 클릭 · G로 취소'],
  ['Enter / Esc','채팅 열기 및 전송 / 입력 취소 또는 나가기 메뉴']
@@ -882,7 +921,7 @@ $('bookBtn').onclick=()=>{
   const spec=CHIPS[h.id];id=h.id;
   $('entry').innerHTML='<div class="identity">'+portraitHtml(id)+'<div><small>'+h.field+' · '+h.role+'</small><h2>'+h.fullName+'</h2>'+h.english+'</div></div><h3>'+h.science+'</h3><p>'+esc(h.note||h.science)+'</p>'+(h.source?'<a target="_blank" rel="noopener noreferrer" href="'+esc(h.source)+'">과학자 자료 읽기 ↗</a>':'')+
   '<h3>전투로 표현한 연구 · '+motions[spec.shot]+'</h3>'+h.skills.map(a=>'<p><b>'+a.key+'　'+a.name+' · Lv.'+a.unlockLevel+'</b><br>'+esc(a.principle)+'<small>'+esc(a.desc)+'</small></p>').join('')+
-  '<h3>W 변형 · 각 300 RP</h3>'+spec.items.map((a,i)=>'<p><b>'+(i===spec.fav?'추천 · ':'')+a.item+' → '+a.name+'</b><br>'+a.desc+' · '+AIM_NAMES[a.mode]+' · '+a.cd+'초</p>').join('');
+  '<h3>W 변형 · 각 300 RP</h3>'+spec.items.map((a,i)=>'<p class="bookItem">'+researchTile(h.id,2,i)+'<b>'+(i===spec.fav?'추천 · ':'')+a.item+' → '+a.name+'</b><br>'+a.desc+' · '+AIM_NAMES[a.mode]+' · '+a.cd+'초</p>').join('');
   $('entry').scrollTop=0;
   for(const b of $('shelf').querySelectorAll('[data-page]'))b.classList.toggle('active',b.dataset.page===id)
  };
@@ -916,14 +955,18 @@ function graphicMenu(){
 $('gfxBtn').onclick=$('gfxBattle').onclick=()=>{cancelAim();scene.pan=null;graphicMenu();$('graphics').showModal()};
 function render(now,force=false){
  const opts=scene.options;
- if(!force&&opts.cap&&lastFrameAt&&now-lastFrameAt<1000/opts.cap-.6)return;
+ // Carry any fractional remainder forward, including on 75/144 Hz monitors.
+ const period=opts.cap?1000/opts.cap:0;
+ if(!force&&period&&now+.65<nextFrameAt&&nextFrameAt-now<=period+.65)return;
+ nextFrameAt=period?(force||!nextFrameAt||Math.abs(now-nextFrameAt)>period?now:nextFrameAt)+period:0;
  if(now-lastFrameAt>1600){frames=low=0;since=now}
  lastFrameAt=now;
  try{
   scene.frame(now);frames++;errors=0
  }catch(err){
   if(!errors++)console.error('전장 렌더링 복구',err);
-  if(errors===2){scene.stage=null;scene.buffer=null;scene.fog=null;scene.options={...opts,particles:0,scale:70};flash('렌더링 복구 · 효과를 줄입니다.')}
+  scene.recover();
+  if(errors===2){scene.options={...opts,particles:0,scale:Math.min(70,opts.scale)};flash('렌더링 복구 · 효과를 줄입니다.')}
  }
  if(now-since>=950){
   fps=Math.round(1000*frames/(now-since));frames=0;since=now;
