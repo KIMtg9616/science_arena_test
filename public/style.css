@@ -432,7 +432,19 @@ dialog#graphics{width:min(620px,92vw)}
 #moduleTiles button{display:flex;align-items:center;gap:7px;padding:5px;background:linear-gradient(115deg,#162f40,#0c1b2a);font-size:12px;line-height:1.27;text-align:left;word-break:keep-all;overflow-wrap:anywhere;color:#c6d8e6}
 #moduleTiles .relic{position:static;width:34px;height:34px;border-radius:4px;flex:none}
 #moduleTiles button:hover,#moduleTiles button[aria-pressed=true]{color:#ffe6aa;border-color:#ebbd72;background:linear-gradient(120deg,#463d32,#1e2938)}
-#moduleTiles:not([hidden])+#spellCanvas{max-height:43dvh}
+#moduleTiles:not([hidden])+.spellStage #spellCanvas{max-height:43dvh}
 @media(max-width:720px){#moduleTiles:not([hidden]){grid-template-columns:repeat(3,1fr)}#moduleTiles .relic{width:26px;height:26px}}
 #moduleTiles[hidden],#travel[hidden]{display:none}
 
+
+/* W and R use the same simulation clock and original canvas resolution. */
+#spellDialog.comparing{width:min(96vw,1280px)}
+#spellDialog .spellStage{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#spellDialog.comparing .spellStage{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spellStage strong{display:block;color:#f3d396;letter-spacing:.025em;padding:3px 0 8px;font-size:15px}
+#rightSpell{color:#b3d4ff}
+#spellDialog.comparing .spellStage canvas{display:block;box-sizing:border-box;width:100%;aspect-ratio:860/436;max-height:42dvh;object-fit:contain;background:#07111e;border:1px solid #957b4d;border-radius:7px}
+#spellDialog.comparing #versusCanvas{border-color:#557fa8}
+#versus[aria-pressed=true]{border-color:#dac089;color:#ffe5ae;background:#372f20}
+#spellDialog [hidden]{display:none!important}
+@media(max-width:700px){#spellDialog.comparing .spellStage{grid-template-columns:minmax(0,1fr);gap:5px}#spellDialog.comparing .spellStage canvas{max-height:24dvh}.spellStage strong{font-size:12px;padding:2px 0 3px}}

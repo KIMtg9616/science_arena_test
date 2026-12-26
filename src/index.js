@@ -25,7 +25,7 @@ export default {
    return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
   }
   if(u.pathname.startsWith('/ws/'))return new Response('Invalid room code',{status:400});
-  if(u.pathname==='/api/health')return Response.json({ok:true,version:'16.0.0'});
+  if(u.pathname==='/api/health')return Response.json({ok:true,version:'17.0.0'});
   return env.ASSETS.fetch(req);
  }
 };

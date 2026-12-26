@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080f1e"><title>SCIENCE ARENA V16 · 연구소 대전</title>
+<meta name="theme-color" content="#080f1e"><title>SCIENCE ARENA V17 · 연구소 대전</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header id="top">
- <div class="brand"><span class="emblem" aria-hidden="true"><b></b></span><span>SCIENCE <em>ARENA</em></span><small class="edition">V16</small></div>
+ <div class="brand"><span class="emblem" aria-hidden="true"><b></b></span><span>SCIENCE <em>ARENA</em></span><small class="edition">V17</small></div>
  <div class="topside">
  <span id="status" class="status" hidden></span>
  <button class="quiet" id="guideBtn" aria-label="플레이 방법"><i class="question">?</i><span>플레이 방법</span></button>
@@ -141,8 +141,15 @@
 <dialog id="spellDialog">
  <div class="dialogBar"><h2 id="spellTitle">스킬 미리보기</h2><select id="moduleShow" hidden aria-label="W 연구 아이템 미리보기"></select><button class="closeDialog" aria-label="닫기">×</button></div>
  <div id="moduleTiles" hidden role="group" aria-label="W 변형 선택"></div>
- <canvas id="spellCanvas" width="860" height="436" aria-label="선택한 스킬의 전투 연출 예시"></canvas>
- <div class="labTools"><button id="labToggle" class="secondary">직접 조준</button><span id="labText" role="status"></span><div class="spread" id="labControls" hidden><button id="labMinus" aria-label="미리보기 범위 축소">−</button><strong id="labValue">100%</strong><button id="labPlus" aria-label="미리보기 범위 확대">+</button><small id="labPower"></small></div></div>
+ <div class="spellStage">
+  <div><strong id="leftSpell" hidden></strong>
+   <canvas id="spellCanvas" width="860" height="436" aria-label="선택한 스킬의 전투 연출 예시"></canvas>
+  </div>
+  <div id="rightStage" hidden><strong id="rightSpell"></strong>
+   <canvas id="versusCanvas" width="860" height="436" aria-label="같은 과학자의 궁극기 시연"></canvas>
+  </div>
+ </div>
+ <div class="labTools"><button id="versus" class="secondary" aria-pressed="false">W · R 비교</button><button id="labToggle" class="secondary">직접 조준</button><span id="labText" role="status"></span><div class="spread" id="labControls" hidden><button id="labMinus" aria-label="미리보기 범위 축소">−</button><strong id="labValue">100%</strong><button id="labPlus" aria-label="미리보기 범위 확대">+</button><small id="labPower"></small></div></div>
  <div class="sampleControls"><div id="sampleSkills" class="previewSkills"></div><div class="ability" id="spellInfo"></div></div>
  <div class="discovery"><b>업적과 스킬</b><span id="principle"></span><a id="sourceLink" hidden target="_blank" rel="noopener noreferrer">연구 자료 ↗</a></div>
 </dialog>
@@ -158,7 +165,7 @@
  <p>상대 방어탑 3개를 모두 제거하면 핵심 결정의 보호가 풀립니다. 경기 시작 3분 뒤부터 금빛 고리가 있는 공성 로봇이 출발해 시설에 2.5배 피해를 줍니다. 5분이 지나면 모든 시설이 받는 피해가 50% 증가합니다. 제한 시간 8분이 되면 남은 시설 체력 합계, 그다음 처치 수로 승패를 정합니다.</p>
  <h3>이동과 전투</h3><p>바닥을 클릭하거나 터치하면 이동합니다. 적이나 몬스터를 클릭하면 해당 대상만 추적해 기본 공격합니다. Space는 클릭한 대상만 공격합니다. 대상이 쓰러지면 멈추며, 다음 상대는 직접 선택해야 합니다. 바닥을 클릭하거나 S를 누르면 추적이 해제됩니다. 미니맵 좌클릭은 시점 이동, 우클릭은 캐릭터 이동입니다. 바위와 연못은 자동으로 돌아갑니다. 아군의 시야 밖에 있는 적은 보이지 않습니다. 사망 후 7초 뒤 부활하며 아군 보호 구역에서는 체력이 회복됩니다. 적은 진입할 수 없으며 부활 직후 2초간 무적입니다. 먼저 공격하면 무적이 풀립니다.</p>
  <div class="controls"><span><kbd>F</kbd> 적 로봇 추적</span><span><kbd>Space</kbd> 선택한 대상 공격</span><span><kbd>S</kbd> 정지</span><span><kbd>B</kbd> 포탈 귀환</span><span><kbd>M</kbd> 전체 전장</span><span><kbd>↑↓←→</kbd> 이동</span><span><kbd>QWER</kbd> 스킬 사용</span></div>
- <h3>상점과 성장</h3><p>150 RP로 시작합니다. 로봇 10 · 공성 로봇 20 · 몬스터 35 또는 70 · 상대 처치 80 · 어시스트 30 · 탑 파괴 시 팀원마다 60 RP를 받습니다. 시간에 따른 자동 수입은 없습니다. 아군 보호 구역에서 P를 누르세요. 장비나 연구 아이템을 선택해 그림과 효과를 보고 구매를 확인하세요. 대기실의 스킬 미리보기에서 W를 누르면 다섯 가지를 무료로 비교할 수 있습니다. 공격과 방어 장비는 한 칸씩 사용하며 승급 시 차액을 냅니다. 판매하면 정가의 55%를 돌려받습니다.</p><p>레벨 3부터 전용 연구 아이템 하나로 W를 교체합니다. 재구매도 300 RP이며 대기시간은 유지됩니다. 포션은 종류별로 한 번의 생존 동안 2개까지 구매할 수 있고 최대 2개까지 보유합니다. 부활하면 구매 횟수만 초기화되고 보유품과 RP는 유지됩니다.</p>
+ <h3>상점과 성장</h3><p>150 RP로 시작합니다. 로봇 10 · 공성 로봇 20 · 몬스터 35 또는 70 · 상대 처치 80 · 어시스트 30 · 탑 파괴 시 팀원마다 60 RP를 받습니다. 시간에 따른 자동 수입은 없습니다. 아군 보호 구역에서 P를 누르세요. 장비나 연구 아이템을 선택해 그림과 효과를 보고 구매를 확인하세요. 대기실의 스킬 미리보기에서 W를 누르면 기본 W와 다섯 가지 교체 W를 시험할 수 있습니다. W · R 비교를 누르면 같은 과학자의 궁극기와 나란히 재생됩니다. 공격과 방어 장비는 한 칸씩 사용하며 승급 시 차액을 냅니다. 판매하면 정가의 55%를 돌려받습니다.</p><p>레벨 3부터 전용 연구 아이템 하나로 W를 교체합니다. 재구매도 300 RP이며 대기시간은 유지됩니다. 포션은 종류별로 한 번의 생존 동안 2개까지 구매할 수 있고 최대 2개까지 보유합니다. 부활하면 구매 횟수만 초기화되고 보유품과 RP는 유지됩니다.</p>
  <h3>방 채팅</h3>
  <p>대기실과 결과 화면은 오른쪽 아래, 전투 중에는 오른쪽 도구 모음 아래의 말풍선을 누르세요. PC에서는 Enter로 열고 메시지를 입력한 뒤 Enter로 보냅니다. Esc 또는 ×로 접습니다. 채팅 중에도 전투는 계속됩니다.</p>
  <p>상대 팀을 포함한 같은 방 참가자 모두에게 보입니다. 한 번에 200자까지 보낼 수 있으며, 최근 80개가 같은 방의 다음 경기까지 이어집니다. 모두 퇴장하면 기록이 지워집니다. AI 연습에서는 나에게만 보입니다.</p>

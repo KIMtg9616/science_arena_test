@@ -88,13 +88,14 @@ function showAbility(i){
  for(const b of $('heroDetail').querySelectorAll('button')){b.classList.toggle('active',Number(b.dataset.preview)===i);b.setAttribute('aria-pressed',String(Number(b.dataset.preview)===i))}
  $('ability').innerHTML='<strong>'+a.key+' · '+a.name+' <em>'+AIM_NAMES[a.mode]+'</em></strong><small>'+a.desc+'</small><span>Lv.'+a.unlockLevel+' 해금  ·  '+a.energyCost+' EN  ·  '+a.cd+'초</span>';
 }
-let previewW=-1,demoTime=0,demoAnimation=0,lab=null;
+let vsSet=null,previewW=-1,demoTime=0,demoAnimation=0,lab=null;
 function labSize(n){
  if(!lab)return;
  lab.spread=spreadPercent(lab.spread+n);
  $('labValue').textContent=lab.spread+'%';$('labPower').textContent='피해 '+Math.round(areaPower(pickId,lab.spread)*100)+'%';$('labMinus').disabled=lab.spread<=60;$('labPlus').disabled=lab.spread>=100;
 }
 function changeLab(manual){
+ if(skillPreview!==1||manual)vsSet=null;
  lab={set:sampleField(pickId,skillPreview,mapId,previewW),manual,spread:100,pointer:null,fired:-10,shot:null,scale:1,down:null};
  const s=lab.set.s;
  $('labToggle').disabled=s.mode==='instant';
@@ -102,6 +103,17 @@ function changeLab(manual){
  $('labToggle').setAttribute('aria-pressed',String(manual));
  $('labControls').hidden=!manual||s.mode!=='area';
  $('labText').textContent=manual?(aimTips[s.mode]+(s.mode==='area'?' · 휠 또는 − / +로 반경 조절':' · 클릭으로 발사')):s.mode==='instant'?'위치 선택 없이 즉시 발동하는 스킬입니다.':'직접 조준을 누르면 이 화면에서 연습할 수 있습니다.';
+ const compare=!!vsSet;
+ $('spellDialog').classList.toggle('comparing',compare);
+ $('rightStage').hidden=$('leftSpell').hidden=!compare;
+ $('versus').setAttribute('aria-pressed',String(compare));
+ $('versus').textContent=compare?'비교 닫기':'W · R 비교';
+ $('labToggle').hidden=compare;
+ if(compare){
+  $('leftSpell').textContent=(previewW===-1?'기본 W':'교체 W'+(previewW+1))+'  ·  '+s.name;
+  $('rightSpell').textContent='궁극기 R  ·  '+vsSet.s.name;
+  $('labText').textContent='두 기술을 동시에 시전합니다. 위에서 W를 바꿔 보세요. 소리는 W만 재생됩니다.'
+ }
  $('spellCanvas').style.cursor=manual?'crosshair':'default';
  labSize(0);demoTime=performance.now()
 }
@@ -141,8 +153,14 @@ function animateSpell(t){
  const now=Math.max(0,(t-demoTime)/1000),cycle=Math.floor(now/3.65);
  if(!lab.manual&&now%3.65>=.74&&lab.sounded!==cycle){lab.sounded=cycle;mix.play('cast',pickId,skillPreview,1,0,lab.set.s.mod)}
  showSpellSample($('spellCanvas'),pickId,skillPreview,mapId,now,lab);
+ if(vsSet)showSpellSample($('versusCanvas'),pickId,3,mapId,now,{set:vsSet});
  demoAnimation=requestAnimationFrame(animateSpell)
 }
+$('versus').onclick=()=>{
+ vsSet=vsSet?null:sampleField(pickId,3,mapId);
+ if(lab)lab.manual=false;
+ previewSpell(1,skillPreview===1?previewW:-1)
+};
 $('moduleShow').onchange=e=>previewSpell(1,Number(e.target.value));
 $('labToggle').onclick=()=>changeLab(!lab.manual);
 $('labMinus').onclick=()=>labSize(-10);$('labPlus').onclick=()=>labSize(10);
@@ -221,7 +239,7 @@ $('previewBtn').onclick=()=>{
  for(const b of $('sampleSkills').querySelectorAll('button'))b.onclick=()=>previewSpell(+b.dataset.preview);
  lab=null;$('spellDialog').showModal();previewSpell(skillPreview);demoAnimation=requestAnimationFrame(animateSpell);
 };
-$('spellDialog').addEventListener('close',()=>{cancelAnimationFrame(demoAnimation);lab=null;syncScene()});
+$('spellDialog').addEventListener('close',()=>{cancelAnimationFrame(demoAnimation);vsSet=lab=null;syncScene()});
 $('spellDialog').addEventListener('cancel',e=>{if(lab?.manual){e.preventDefault();changeLab(false)}});
 $('spellDialog').addEventListener('keydown',e=>{
  const k=['KeyQ','KeyW','KeyE','KeyR'].indexOf(e.code);

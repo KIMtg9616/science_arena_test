@@ -472,8 +472,10 @@ export function cast(g,p,i,input={}){
  if(!g.training?.freeEnergy)p.energy-=s.energyCost;
  p.casting=s.key+' · '+s.name;
  const mod=s.mod||s.behavior;
+ // Preserve the cast's original equipment through delayed hits and changes of W.
+ const paint={skill:i,mod,moduleIndex:i===1?p.w:-1,style:s.kind,mode:s.mode,arc:s.arc};
  const after=(time,center,radius,scale,what='echo')=>{
-  g.pulses.push({owner:p.id,time:round(g.time+time),center:{x:center.x,y:center.y},radius,amount:amount*scale,what,ability:p.casting,origin:{x:origin.x,y:origin.y}});
+  g.pulses.push({paint,owner:p.id,time:round(g.time+time),center:{x:center.x,y:center.y},radius,amount:amount*scale,what,ability:p.casting,origin:{x:origin.x,y:origin.y}});
  };
  try{
   if(['haste','boost','cloak','ward','charge','cleanse'].includes(mod)){
@@ -504,7 +506,7 @@ export function cast(g,p,i,input={}){
   }else{
    if(s.kind==='dash'){Object.assign(p,plan.end);p.move=null}
    used=true;
-   if(p.hero==='joliot'&&i===3)(g.echoes??=[]).push({owner:p.id,time:round(g.time+1),ability:p.casting,center:{...plan.end},radius:plan.radius,amount:amount*.5});
+   if(p.hero==='joliot'&&i===3)(g.echoes??=[]).push({paint,owner:p.id,time:round(g.time+1),ability:p.casting,center:{...plan.end},radius:plan.radius,amount:amount*.5});
    if(p.hero==='anning'&&i===3&&plan.hits.length){
     p.shield=Math.max(p.shield,55*Math.min(3,plan.hits.length));p.shieldUntil=Math.max(p.shieldUntil,g.time+5);
     visual(g,'shield',p,p,'화석층',66);
@@ -522,7 +524,7 @@ export function cast(g,p,i,input={}){
     while(plan.hits.length&&plan.hits.length<n){
      const b=plan.hits[plan.hits.length-1],next=objects(g).filter(v=>attackable(g,p,v)&&!plan.hits.includes(v)&&dist(v,b)<=168&&!blocked(g,b,v)).sort((a,c)=>dist(a,b)-dist(c,b))[0];
      if(!next)break;
-     visual(g,'chain',{...p,x:b.x,y:b.y},next);plan.hits.push(next);
+     visual(g,'chain',{...p,x:b.x,y:b.y},next,'',0,paint);plan.hits.push(next);
     }
    }
    for(const [ix,a] of plan.hits.entries()){
@@ -556,7 +558,7 @@ export function cast(g,p,i,input={}){
    p.cd[i]=g.training?.freeCd?0:round(g.time+s.cd);
    const dest=plan.contact||plan.end;
    if(Math.abs(dest.x-origin.x)>3)p.face=dest.x>origin.x?1:-1;
-   visual(g,'cast',origin,dest,'',plan.radius,{skill:i,mod,moduleIndex:i===1?p.w:-1,style:s.kind,mode:s.mode,arc:s.arc,miss:s.mode==='line'&&!plan.hits.length});
+   visual(g,'cast',origin,dest,'',plan.radius,{...paint,miss:s.mode==='line'&&!plan.hits.length});
   }else if(!g.training?.freeEnergy)p.energy=Math.min(ENERGY_CAP,p.energy+s.energyCost);
   delete p.casting;
  }
@@ -689,7 +691,7 @@ export function tick(g,dt=STEP){
   if(g.time<e.time)return true;
   const source=g.players.find(p=>p.id===e.owner);
   if(source){
-   visual(g,'echo',source,e.center,'잔류 신호',e.radius);
+   visual(g,'echo',source,e.center,'잔류 신호',e.radius,e.paint);
    for(const q of objects(g))if(attackable(g,source,q)&&dist(q,e.center)<=e.radius)hurt(g,source,q,e.amount,'skill',true,e.ability);
   }
   return false;
@@ -702,7 +704,7 @@ export function tick(g,dt=STEP){
   if(g.time<e.time)return true;
   const a=g.players.find(o=>o.id===e.owner);if(!a)return false;
   const line=e.what==='return',pt=e.center,end=line?e.origin:pt;
-  visual(g,line?'return':'echo',{...a,...pt},end,line?'회귀':'',e.radius);
+  visual(g,line?'return':'echo',{...a,...pt},end,line?'회귀':'',e.radius,e.paint);
   for(const q of objects(g)){
    if(!attackable(g,a,q))continue;
    let x=pt.x,y=pt.y;

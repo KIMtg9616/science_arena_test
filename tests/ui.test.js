@@ -158,6 +158,21 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   buttons('moduleTiles')[5].click();assert.match(get('spellInfo').innerHTML,/헬륨 부력/);
   assert.match(get('spellInfo').innerHTML,/--art-w4/);
   buttons('moduleTiles')[0].click();assert.doesNotMatch(get('spellInfo').innerHTML,/헬륨 부력/);
+  get('versus').click();heartbeat();
+  assert.equal(get('rightStage').hidden,false);
+  assert.match(get('rightSpell').textContent,/궁극기 R.*원소 연쇄/);
+  assert.match(get('leftSpell').textContent,/기본 W.*규칙 배열/);
+  for(let i=1;i<=5;i++){
+   buttons('moduleTiles')[i].click();heartbeat();
+   assert.ok(get('leftSpell').textContent.includes('교체 W'+i));
+   assert.match(get('rightSpell').textContent,/원소 연쇄/);
+   assert.equal(get('labToggle').hidden,true);
+  }
+  get('versus').click();
+  assert.equal(get('rightStage').hidden,true);assert.equal(get('labToggle').hidden,false);
+  get('versus').click();buttons('sampleSkills')[2].click();
+  assert.equal(get('rightStage').hidden,true);
+  
   get('spellDialog').close();
   get('rangeBtn').click();heartbeat();assert.equal(get('range').hidden,false);assert.match(get('measure').innerHTML,/DPS/);
   assert.equal(buttons('gearBar').length,6);key('KeyP');assert.ok(get('store').open);assert.equal(buttons('shelves').length,18);
