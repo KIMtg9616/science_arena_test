@@ -5,7 +5,7 @@ import {CHIPS,PINGS} from './catalog.js';
 import {drawFieldUnit} from './people.js';
 import {activeSkills,castPlan,effectFactor,impulse,interference,RECOVERY,HEROES,heroById,EFFECTS,fieldById} from './engine.js';
 export const SPRITES={};
-const artNames=['roster','scientists','physics','discoveries','spectra','units','props','icons','gear','w0','w1','w2','w3','w4','grove','rift','bridge'];
+const artNames=['roster','scientists','physics','discoveries','spectra','units','props','icons','matter','currents','gear','w0','w1','w2','w3','w4','grove','rift','bridge'];
 export const textureReady=Promise.all(artNames.map(id=>new Promise(resolve=>{
  const img=new Image();SPRITES[id]=img;
  img.onload=()=>resolve(true);img.onerror=()=>resolve(false);
@@ -453,8 +453,15 @@ function signature(c,n,r,u,col,large){
  }
  c.restore()
 }
-export function paintStudy(c,f,age,opts={},own=true){
- return drawSkill(c,f,age,opts,(ctx,r,t,col)=>signature(ctx,heroById(f.hero).theme,r,t,col,true),own)
+export function paintStudy(c,f,age,opts={},own=true,depth='full'){
+ return drawSkill(c,f,age,opts,(ctx,r,t,col)=>signature(ctx,heroById(f.hero).theme,r,t,col,true),own,SPRITES,depth)
+}
+// Tall effects and personal fields sit behind the actors. Luminous edges,
+// streamers, cast paths and damage text can pass in front. A background
+// pass is never used for moving projectiles or a cast which missed.
+function hasGroundPass(f){
+ return f.kind==='cast'&&f.mod!=='return'&&f.mod!=='lob'&&!f.miss&&
+  (f.mode==='instant'||f.skill===3||f.style==='teamheal')
 }
 function renderFX(c,f,age,ownId,scale,actors){
  if(f.kind==='arrival'||f.kind==='departure'){
@@ -468,7 +475,7 @@ function renderFX(c,f,age,ownId,scale,actors){
  const x=f.x+(fromHand?Math.sign(f.tx-f.x)*Math.min(41,Math.abs(f.tx-f.x)*.47):0),y=f.y-(fromHand?82:f.hero?58:36),tx=f.tx,ty=f.ty-30;
  c.save();
  if(['cast','return','echo','chain'].includes(f.kind)){
-  paintStudy(c,f,age,paintOptions,ownFX)
+  paintStudy(c,f,age,paintOptions,ownFX,hasGroundPass(f)?'front':'full')
  }else if(['hit','robot','claw','tower'].includes(f.kind)){
   c.globalAlpha*=box((1-u)*3,0,1)*box(.16+age*13,0,1);
   if(f.kind==='hit'&&f.hero){
@@ -880,6 +887,12 @@ export class Painter{
    }
   }
   footMarks(c,obj,me,g,t);
+  // Only concurrently visible skills affect the decoration budget. Never drop a cast.
+  let crowd=0;
+  for(const f of g.fx)if((f.kind==='cast'||f.kind==='return'||f.kind==='chain'||f.kind==='echo')&&rt>=f.t&&rt-f.t<(f.skill===3?1.76:1.12)&&inFrame({x:f.tx,y:f.ty},420))crowd++;
+  paintOptions={...paintOptions,crowd};
+  for(const f of g.fx)if(hasGroundPass(f)&&inFrame({x:f.tx,y:f.ty},420))
+   paintStudy(c,f,rt-f.t,paintOptions,f.source===me.id,'base');
   for(const o of obj){
    // Stride fades over several frames at a stop. A pause in network updates
    // cannot restart the walk at a different support foot.
@@ -937,7 +950,13 @@ export function sampleShot(set,raw,spread=100,scale=1){
  const {g,p,slot,focus,ox,oy}=set;
  return prepareShot(g,p,slot,raw?{x:ox+raw.x,y:oy+raw.y}:focus,spread,scale)
 }
-export function showSpellSample(canvas,hero,slot,field,elapsed,lab=null){
+export function showSpellSample(canvas,hero,slot,field,elapsed,lab=null,graphics={}){
+ const previous=paintOptions;
+ paintOptions=graphics;
+ try{return sampleFrame(canvas,hero,slot,field,elapsed,lab)}
+ finally{paintOptions=previous}
+}
+function sampleFrame(canvas,hero,slot,field,elapsed,lab){
  const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
  const set=lab?.set||sampleField(hero,slot,field);
  const {p,s,ox,oy,g}=set;
@@ -986,9 +1005,10 @@ export function showSpellSample(canvas,hero,slot,field,elapsed,lab=null){
   }
  }
  footMarks(c,units,p,g,elapsed);
+ const fx=firing?{id:slot+7,kind:'cast',hero,team:0,source:p.id,skill:slot,moduleIndex:slot===1?p.w:-1,mod:s.mod||s.behavior,style:s.kind,mode:s.mode,arc:s.arc,x:p.x,y:p.y,tx:end.x,ty:end.y,r:plan.radius,miss:s.mode==='line'&&!plan.hits.length}:null;
+ if(fx&&hasGroundPass(fx))paintStudy(c,fx,age,paintOptions,true,'base');
  for(const o of units.sort((a,b)=>drawLayer(a,p)-drawLayer(b,p)||a.y-b.y))drawEntity(c,o,elapsed,g,o.id===p.id,null,!!o.walking,firing&&o===mine?age:2,{overview:false,action:slot});
  if(firing){
-  const fx={id:slot+7,kind:'cast',hero,team:0,source:p.id,skill:slot,moduleIndex:slot===1?p.w:-1,mod:s.mod||s.behavior,style:s.kind,mode:s.mode,arc:s.arc,x:p.x,y:p.y,tx:end.x,ty:end.y,r:plan.radius,miss:s.mode==='line'&&!plan.hits.length};
   renderFX(c,fx,age,p.id,1);
   if(fx.mod==='return'&&age>=.6)renderFX(c,{...fx,kind:'return',x:end.x,y:end.y,tx:p.x,ty:p.y},age-.6,p.id,1);
   if(fx.mod==='lob'&&age>=.6)renderFX(c,{...fx,kind:'echo'},age-.6,p.id,1);

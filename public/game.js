@@ -153,8 +153,8 @@ function animateSpell(t){
  if(!$('spellDialog').open||!lab)return;
  const now=Math.max(0,(t-demoTime)/1000),cycle=Math.floor(now/3.65);
  if(!lab.manual&&now%3.65>=.74&&lab.sounded!==cycle){lab.sounded=cycle;mix.play('cast',pickId,skillPreview,1,0,lab.set.s.mod)}
- showSpellSample($('spellCanvas'),pickId,skillPreview,mapId,now,lab);
- if(vsSet)showSpellSample($('versusCanvas'),pickId,3,mapId,now,{set:vsSet});
+ showSpellSample($('spellCanvas'),pickId,skillPreview,mapId,now,lab,graphics);
+ if(vsSet)showSpellSample($('versusCanvas'),pickId,3,mapId,now,{set:vsSet},graphics);
  demoAnimation=requestAnimationFrame(animateSpell)
 }
 $('versus').onclick=()=>{

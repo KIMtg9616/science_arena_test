@@ -58,9 +58,9 @@ export const scores={
    burst(0,0,6,59*d,.6,W)
  }},
  'tesla/R':{name:'공명 폭풍',tone:'volt',route:'-',draw({N,s,c,T,t,a,W,P,B,dim,halo,zap,burst}){
-   N(8,i=>{const x=74*c(i*2.4),y=45*s(i*2.4),u=(i*.31+2*t)%1;
-   dim(s(u*T/2),()=>{zap(x*.6,-156+16*i%5,x,y,i%2?P:B,4,i);zap(x,y,x+26*s(a+i),y-49,W,2,i);burst(x,y,6,23+25*u,a,P);halo(x,y,39,B)})});
-   N(6,i=>zap(82*c(i*1.047),46*s(i*1.047),82*c((i+1)*1.047),46*s((i+1)*1.047),B,2,i))
+   N(5,i=>{const x=74*c(i*2.4),y=45*s(i*2.4),u=(i*.31+2*t)%1;
+   dim(s(u*T/2),()=>{zap(x*.6,-156+16*i%5,x,y,i%2?P:B,2.8,i);zap(x,y,x+26*s(a+i),y-49,W,2,i);burst(x,y,6,23+25*u,a,P);halo(x,y,39,B)})});
+   N(6,i=>zap(82*c(i*1.047),46*s(i*1.047),82*c((i+1)*1.047),46*s((i+1)*1.047),B,1.23,i))
  }},
  'tesla/W1':{name:'연쇄 번개',tone:'mist',route:'spark',draw({pair,a,P,B,orb,star,zap}){
    pair(j=>{zap(-69,0,4,j*39,P,4,j);zap(4,j*39,75,0,B,2,j);orb(4,j*39,8)});
@@ -115,11 +115,16 @@ export const scores={
    pair(j=>{panel(0,j*49,91,9,0,P);path([[-40,-49*j],[0,49*j],[40,-49*j]],B,2)});
    star(-40+80*t,-47*c(2*a),14,W)
  }},
- 'einstein/W4':{name:'에너지 전환',tone:'fire',route:'-',draw({N,polar,d,h,a,W,P,B,ray,orb,star,burst}){
-   burst(0,0,21,111*d,a*.17,P,1);
-   star(0,0,53*h,B,-.6);
-   ray(-93,0,93,0,W,4);
-   N(6,i=>orb(...polar(58*d,a+i*1.047),7))
+ 'einstein/W4':{name:'에너지 전환',tone:'fire',route:'-',draw({N,polar,ease,t,c,s,W,P,B,pair,dim,curve,orb,arc}){
+   // Two opposite streams wind together. The shell follows the blast front,
+   // which breaks into glowing fragments rather than a solid geometric star.
+   const k=ease(t*4.5),z=ease((t-.15)*2.15);
+   dim(1-ease((t-.13)*3.4),()=>pair(j=>{
+    const track=q=>polar(8+(1-k)*67+37*q,j*1.57+t*8-q*1.7);
+    curve(track,j>0?'#ffc530':'#c072ff',1.85,18);orb(...track(0),6,W)
+   }));
+   dim(1-z*.83,()=>N(5,i=>arc(0,0,9+z*(77+9*s(i*3)),i*1.257+z,.26+.19*c(i),i%2?B:'#c469ff',1.45)));
+   dim(z*(1-t),()=>N(9,i=>orb(...polar(20+z*(63+16*c(i)),i*2.39+.3*z),1.65+i%3*.67,i%3?B:P)))
  }},
  'einstein/W5':{name:'좌표 이동',tone:'glacial',route:'steps',draw({d,v,a,W,B,at,polygon,arrow}){
    at(-41+82*d,0,.67*v,()=>{arrow(-58,0,54,0);arrow(0,52,0,-49,B);arrow(-39,-31,36,34,W);polygon(0,0,16,4,a)})
@@ -130,7 +135,7 @@ export const scores={
    N(12,i=>{const x=67*c(i*2.4)*d,y=55*s(i*2.4)*d;orb(x,y,3+5*s(i+a)**2,i%2?P:B);ray(x*.5,y*.5,x,y,P,1.7)});
    star(0,0,24,W,a)
  }},
- 'curie/W':{name:'차폐막',tone:'iron',route:'-',draw({N,pair,s,d,a,W,P,B,ray,facet,arc,star}){
+ 'curie/W':{name:'차폐막',tone:'jade',route:'-',draw({N,pair,s,d,a,W,P,B,ray,facet,arc,star}){
    pair(j=>{const x=j*(59-18*d);
    facet([[x-9*j,-57],[x+24*j,-74],[x+29*j,39],[x,58]],j<0?B:P,'98');
    N(4,i=>{ray(j*99,i*19-36,x+24*j,i*19-27,B,2);star(x+j*24,i*19-27,4+8*s(a+i)**2,W)})});
@@ -191,11 +196,11 @@ export const scores={
    polygon(0,16,19,4,0,W)
  }},
  'mendeleev/W2':{name:'구리 부메랑',tone:'copper',route:'bend',draw({a,P,B,at,path,facet,orb,arc}){
-   at(0,0,a*1.9,()=>{facet([[-77,-24],[0,-1],[63,-56],[12,23],[-31,10]],P,'e6');path([[-72,-22],[7,8],[57,-50]],B,6);orb(4,5,9,B);arc(0,0,67,-.61,2,P,3)})
+   at(0,0,a*1.9,()=>{orb(0,0,9,B);for(let i=0;i<3;i++){const u=2.0944*i;arc(0,0,69,u,.86,P,2.3);arc(0,0,64,u+.2,.39,B,1.7)}})
  }},
  'mendeleev/W3':{name:'수소 연소 폭발',tone:'azure',route:'-',draw({ease,t,h,v,a,W,P,B,radial,orb,star,burst,flame}){
    const k=ease((t-.12)*2);
-   radial(11,a*.18,i=>{flame(0,-17,90*h,21,0,i%2?P:'#ff803c');orb(0,-83*k,9*v,W)});
+   radial(9,a*.18,i=>{flame(0,-17,47*h,7,0,i%2?P:'#ffc586');orb(0,-83*k,4*v,W)});
    burst(0,0,21,95*k,.2,'#ffaf46',1);
    star(0,0,38*h,B)
  }},
@@ -1095,7 +1100,7 @@ export const scores={
    N(6,i=>at(-71,0,(i-2.5)*.2,()=>curve(q=>[143*q,9*s(q*(13+i*6)-a)],hue[i],3)))
  }},
  'hawking/W3':{name:'마지막 섬광',tone:'sun',route:'-',draw({pair,d,h,a,W,P,B,star,prism,burst}){
-   star(0,0,79*h,W,a*.15);
+   star(0,0,38*h,W,a*.15);
    pair(j=>prism(7*j,0,92*d,11,1.57*j,P));
    burst(0,0,13,96*d,.42,B)
  }},
@@ -1116,7 +1121,7 @@ export const scores={
    N(4,i=>orb(39*i-56,31-87*s((i+.5)*.78),6+i,B))
  }},
  'galileo/E':{name:'금성의 위상',tone:'glacial',route:'arc',draw({v,W,P,disc,arc,star}){
-   disc(0,0,47,W);
+   disc(0,0,47,'#fff1b746');
    disc(23*v+11,-3,45,'#232051');
    arc(0,0,55,-1.63,3.4,P,3);
    star(47,-31,12,P)
@@ -1342,7 +1347,7 @@ export const scores={
    flame(0,1,51,11,.13,W)
  }},
  'bunsen/W':{name:'불꽃 반응',tone:'ember',route:'-',draw({N,hue,c,a,B,ring,flame}){
-   N(5,i=>flame(33*i-66,49,75+38*c(a+i),16,.19*(i-2),hue[i]));
+   N(3,i=>flame(54*i-54,49,52+25*c(a+i),10,.19*(i-1),hue[2*i]));
    ring(0,43,76,17,0,B,3)
  }},
  'bunsen/E':{name:'루비듐 적색선',tone:'ruby',route:'laser',draw({N,t,W,P,ray,star,prism}){

@@ -36,7 +36,7 @@ test('standalone game starts offline with embedded art, map and hero selection, 
  try{
   execFileSync(process.execPath,[fileURLToPath(new URL('../scripts/build-demo.js',import.meta.url)),file]);
   const html=fs.readFileSync(file,'utf8');
-  assert.equal(html.match(/data:image\/webp;base64,/g)?.length,17);
+  assert.equal(html.match(/data:image\/webp;base64,/g)?.length,19);
   assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|^import /m);
   const script=new Script(html.split('<script>')[1].split('</script>')[0]);
   const document=new Element(),elements={};

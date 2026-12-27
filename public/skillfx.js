@@ -1,6 +1,7 @@
 // Science Arena • one named composition per cast. All coordinates are local
 // world coordinates. The combat server supplies contacts, radii and delayed events.
 import {scores} from './performances.js';
+import {designs,matterPass,detailLevel,projectile,materialLine,smallLeaf} from './matter.js';
 
 const colors={
  fire:'ff763d ffd357',ember:'ff4266 ffbc62',sun:'ffca33 fffcbc',brass:'f2ad4a aeefff',
@@ -30,9 +31,9 @@ export function directionFor(f){
 }
 export const pigmentFor=f=>palette[directionFor(f)?.tone]?.[0];
 
-function atelier(ctx,scheme,t,options,grand){
+function atelier(ctx,scheme,t,options,grand,atlas={},level=0,natural=false){
  const [P,B]=scheme,a=t*T,d=ease(t*2.25),v=1-t,h=s(t*Math.PI);
- const light=options.glow!==false,detail=options.particles??1;
+ const light=options.glow!==false,detail=level;
  function at(x,y,r,fn,k=1,ky=k){
   ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.scale(k,ky);fn();ctx.restore()
  }
@@ -46,8 +47,13 @@ function atelier(ctx,scheme,t,options,grand){
  }
  function ink(C,width,lit=true){
   if(width<=0)return;
-  if(light&&lit){ctx.strokeStyle=C+'39';ctx.lineWidth=width*2.7;ctx.stroke()}
-  ctx.strokeStyle=C;ctx.lineWidth=width;ctx.stroke()
+  const line=width*(width>2?.78:.9);
+  if(light&&lit&&level>0){
+   ctx.strokeStyle=C+'38';ctx.lineWidth=line*(level>=3?3.35:2.2);ctx.stroke();
+   if(level>=3&&width>=2.8){ctx.strokeStyle=C+'20';ctx.lineWidth=line*5.3;ctx.stroke()}
+  }
+  ctx.strokeStyle=C;ctx.lineWidth=line;ctx.stroke();
+  if(lit&&width>2.2&&level>0&&C!==W){ctx.strokeStyle='#fffee4b8';ctx.lineWidth=.31*line;ctx.stroke()}
  }
  function trace(pts){
   ctx.beginPath();for(let i=0;i<pts.length;i++)if(i)ctx.lineTo(...pts[i]);else ctx.moveTo(...pts[i])
@@ -58,7 +64,12 @@ function atelier(ctx,scheme,t,options,grand){
   ctx.beginPath();ctx.moveTo(...fn(0));for(let i=1;i<=n;i++)ctx.lineTo(...fn(i/n));ink(C,w)
  }
  function facet(pts,C=P,op='94',edge=W){
-  trace(pts);ctx.closePath();ctx.fillStyle=C+op;ctx.fill();
+  trace(pts);ctx.closePath();
+  if(op!=='ee'&&op!=='f4'){
+   const A=pts[0],Z=pts[Math.floor(pts.length/2)],g=ctx.createLinearGradient(A[0],A[1],Z[0]+.001,Z[1]);
+   g.addColorStop(0,C+op);g.addColorStop(.36,'#0d1b4468');g.addColorStop(.52,C+'c1');g.addColorStop(.57,'#fff3cda8');g.addColorStop(1,C+op);ctx.fillStyle=g
+  }else ctx.fillStyle=C+op;
+  ctx.fill();
   if(edge)ink(edge,1.15,false)
  }
  function disc(x,y,r,C=P){
@@ -68,8 +79,9 @@ function atelier(ctx,scheme,t,options,grand){
   if(r<=.01)return;
   halo(x,y,r*1.9,C,.51);
   const g=ctx.createRadialGradient(x-r*.28,y-r*.44,r*.04,x,y,r);
-  g.addColorStop(0,W);g.addColorStop(.3,C);g.addColorStop(.8,C+'99');g.addColorStop(1,'#0b173eac');
-  disc(x,y,r,g);ink(C,1.2,false);disc(x-r*.31,y-r*.44,r*.15,W)
+  g.addColorStop(0,W);g.addColorStop(.32,C);g.addColorStop(.66,'#111535a1');g.addColorStop(.94,C+'c7');g.addColorStop(1,'#f4f8ff');
+  disc(x,y,r,g);disc(x-r*.31,y-r*.44,r*.16,W);
+  if(r>5){ctx.beginPath();ctx.arc(x,y,r*.83,.59,1.49);ink(C,1.24,false)}
  }
  function ring(x,y,rx,ry=rx,rot=0,C=P,w=2){
   if(rx<.1||ry<.1)return;ctx.beginPath();ctx.ellipse(x,y,rx,ry,rot,0,T);ink(C,w)
@@ -98,6 +110,9 @@ function atelier(ctx,scheme,t,options,grand){
  }
  function leaf(x,y,len,rot,C=P,width=len*.24){
   if(len<.1)return;
+  if(natural&&atlas.matter?.naturalWidth&&len>12&&C===P){
+   smallLeaf(ctx,atlas,x+.5*len*c(rot),y+.5*len*s(rot),len,rot,width);return
+  }
   at(x,y,rot,()=>{
    ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(.25*len,-width*1.65,len*.69,-width,len,0);
    ctx.bezierCurveTo(len*.6,width,.31*len,width*1.55,0,0);ctx.closePath();
@@ -126,11 +141,7 @@ function atelier(ctx,scheme,t,options,grand){
   ctx.fillStyle=g;ctx.fillRect(x-w*.5,y-H,w,H);ray(x,y,x,y-H*.73,C,1.3);halo(x,y,w*1.2,C)
  }
  function zap(x,y,X,Y,C=P,w=2.6,seed=1){
-  const L=Math.hypot(X-x,Y-y)||1;
-  curve(q=>{
-   const m=s(q*Math.PI)*(s(114*q+seed*2+3*a)+.5*s(61*q+seed-4*a))*Math.min(18,L*.12);
-   return [x+(X-x)*q+(Y-y)*m/L,y+(Y-y)*q-(X-x)*m/L]
-  },C,w,15)
+  materialLine(ctx,x,y,X,Y,C,w*.61,seed*9+4*a,level)
  }
  function trail(fn,C=P,w=3,k=t){
   const end=clamp(k);curve(q=>fn(q*end),C,w,29);star(...fn(end),w*2+3,C,a)
@@ -168,7 +179,7 @@ function atelier(ctx,scheme,t,options,grand){
 
 // Local x follows the shot. Short ranged casts retain a readable minimum
 // brush size. Misses traverse the lane but never play the contact animation.
-function flight(b,route,L,F,head){
+function flight(b,route,L,F,head,jetHead){
  const {t,P,B,W,curve,star,zap,at,ray,path,leaf,ring,orb,prism,halo,dim,arrow,polygon,facet,disc,arc}=b;
  const q=clamp(F),X=L*q;
  const dy=u=>s(u*Math.PI)*Math.min(L*.22,46);
@@ -211,16 +222,18 @@ function flight(b,route,L,F,head){
  else if(route==='arc')ring(X,Y,13,19,q*6,P,2.8);
  else if(route==='dart')arrow(Math.max(0,X-40),Y,X,Y,B,5);
  else if(route==='pulse')pair(j=>arc(X,Y,14,j>0?-.9:Math.PI-.9,1.8,B));
+ jetHead(X,Y,Math.atan2(offset(q)-offset(Math.max(0,q-.04)),L*.04||1));
  halo(X,Y,23,P,.77);
  if(head){
   // Even a complete miss carries its scientist's own design. The small
   // travelling drawing merges into the full composition at contact.
-  at(X,Y,0,head,.36);
+  dim(.8,()=>at(X,Y,0,head,.31));
   star(X,Y,6,W,q*5)
  }
 }
 
-export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
+export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true,atlas={},depth='full'){
+ const above=depth==='front',below=depth==='base';
  const score=directionFor(f);
  if(!score||age<0)return false;
  const back=f.kind==='return',after=f.kind==='echo',linked=f.kind==='chain',ult=f.skill===3;
@@ -231,15 +244,20 @@ export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
  const beam=mode==='line',dash=mode==='dash',cone=mode==='cone',direct=beam||dash||mode==='enemy'||mode==='ally'||linked;
  const X=f.tx,Y=f.ty,dx=X-f.x,dy=Y-f.y,D=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
  const scheme=palette[score.tone],radius=f.r||60;
- const fromX=f.x+(linked||back?0:Math.sign(dx)*Math.min(31,Math.abs(dx)*.27)),fromY=f.y-(linked||back?46:79);
+ const fromX=f.x+(linked||back?0:Math.sign(dx)*Math.min(31,Math.abs(dx)*.27)),fromY=f.y-(linked||back?43:79);
  const endY=Y-(dash?14:43),L=Math.hypot(X-fromX,endY-fromY),axis=Math.atan2(endY-fromY,X-fromX);
  const delay=after?0:linked?.09:roundTrip||toss?.6:dash?.13:direct?Math.min(.24,.038+D*.00053):0;
  const t=roundTrip||!after&&toss?u:clamp((age-delay)/(life-delay)),F=delay?clamp(age/delay):1;
- const b=atelier(ctx,scheme,t,options,grand);
+ const scene=designs[effectKey(f.hero,f.skill,f.moduleIndex)];
+ const level=detailLevel(options,options.crowd??1);
+ const b=atelier(ctx,scheme,t,options,grand,atlas,level,['darwin','mendel','linnaeus','schleiden','ingenhousz','mcclintock','margulis'].includes(f.hero));
+ const jetHead=(x,y,r)=>projectile(ctx,atlas,scene,b,level,x,y,r,F,linked?.68:1);
  const {P,B,W,at,dim,ray,arc,star,halo,burst}=b;
  ctx.save();ctx.lineCap=ctx.lineJoin='round';
- ctx.globalAlpha*=clamp((life-age)*6)*clamp(.18+age*21)*(own?1:.78);
- if(!after&&!toss&&!roundTrip&&direct&&L>5&&age<delay+.23){
+ // Do not fade to nothing at the turning point of a two-leg projectile.
+ const fadeOut=roundTrip&&!back?1:clamp((life-age)*6);
+ ctx.globalAlpha*=fadeOut*(back?1:clamp(.18+age*21))*(own?1:.78);
+ if(!below&&!after&&!toss&&!roundTrip&&direct&&L>5&&age<delay+.23){
   const head=roundTrip?null:()=>{
    const miniature=atelier(ctx,scheme,.17+.57*F,{glow:false,particles:0},grand);
    score.draw(miniature);
@@ -248,12 +266,12 @@ export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
    if(f.mod==='fork'&&!linked){
     for(const side of [-1,0,1]){
      const tx=X-side*dy*.32,ty=endY+side*dx*.32;
-     at(fromX,fromY,Math.atan2(ty-fromY,tx-fromX),()=>flight(b,score.route,Math.hypot(tx-fromX,ty-fromY),F,side===0?head:null))
+     at(fromX,fromY,Math.atan2(ty-fromY,tx-fromX),()=>flight(b,score.route,Math.hypot(tx-fromX,ty-fromY),F,side===0?head:null,jetHead))
     }
-   }else at(fromX,fromY,axis,()=>flight(b,score.route,L,F,head))
+   }else at(fromX,fromY,axis,()=>flight(b,score.route,L,F,head,jetHead))
   })
  }
- if(!after&&(toss||roundTrip)){
+ if(!below&&!after&&(toss||roundTrip)){
   const off=toss?165:({vault:69,pendulum:49,bend:74,arc:59,corkscrew:37,
    spring:22,ripple:34,binary:15,pair:29,fold:41,helix:31,shards:57})[score.route]??25;
   const atPoint=r=>{
@@ -267,7 +285,20 @@ export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
    const k=F-.066*i;
    if(k>0)star(...atPoint(k),5-i,B,i+t)
   });
-  at(x,y,back?Math.PI:0,()=>score.draw(b),toss?.61:.5);
+  const q0=atPoint(Math.max(0,F-.025)),q1=atPoint(Math.min(1,F+.025));
+  // A moving body, separate wakes and a crisp leading edge remain visible on both legs.
+  if(level>0){
+   for(let j=2;j>0;j--){
+    const k=F-.061*j;if(k<=0)continue;
+    const [u,v]=atPoint(k);
+    dim(.19/j,()=>projectile(ctx,atlas,scene,b,0,u,v,Math.atan2(y-v,x-u),k,.88-.09*j))
+   }
+  }
+  projectile(ctx,atlas,scene,b,level,x,y,Math.atan2(q1[1]-q0[1],q1[0]-q0[0]),F,scene.material==='blade'?1.04:1.48);
+  at(x,y,back?Math.PI:0,()=>{
+   dim(.86,()=>score.draw(b));
+   if(level>0)matterPass(ctx,atlas,scene,b,level,false,options.glow!==false,true);
+  },toss?.76:.73);
   ctx.restore();return true
  }
  if(!after&&(age<delay||beam&&f.miss)){ctx.restore();return true}
@@ -277,12 +308,12 @@ export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
  if(cone){x=f.x+.54*dx;y=f.y+.54*dy-29;scale=D*.0065}
  if(linked)scale=.52;
  // Range marks are quiet and independent of the principal silhouette.
- if(area||ult||after){
+ if(!above&&(area||ult||after)){
   dim(.58*(1-t),()=>{
    for(const q of [.14,1.71,3.28,4.85])arc(X,Y,radius,q,.92,P,1.55)
   })
  }
- if(cone){
+ if(!above&&cone){
   dim(.38*(1-t),()=>pair(j=>ray(f.x,f.y-4,f.x+D*c(angle+j*f.arc/2),f.y-4+D*s(angle+j*f.arc/2),P,1.6)))
  }
  const rise=ult?.71+.29*ease(t*4):.6+.4*ease(t*5.6);
@@ -293,8 +324,12 @@ export function drawSkill(ctx,f,age,options={},grand=()=>{},own=true){
  at(x,y,cone?angle:0,()=>{
   if(after)ctx.globalAlpha*=.86;
   // A returning projectile or echo keeps its own original study, even if W changed.
-  score.draw(b);
-  if(ult&&options.particles!==0){
+  if(!above)matterPass(ctx,atlas,scene,b,level,ult,options.glow!==false);
+  if(below)return;
+  const amount=scene.material==='conversion'?1:['apple','lead','inertia','coil','storm','climates','strandB','flames','lunar','hydrogen','clockwork','giant'].includes(scene.material)?.49:ult?.65:.78;
+  dim((above?.87:1)*amount*(1-.54*clamp((t-.68)/.32)),()=>score.draw(b));
+  matterPass(ctx,atlas,scene,b,level,ult,options.glow!==false,true);
+  if(ult&&level>1){
    const n=Math.max(4,Math.floor(17*Math.min(1,options.particles??1)));
    dim(.75*b.h,()=>N(n,i=>{
     const r=48+45*rnd(i),k=(i*.618+t)%1,x=r*c(i*2.4+t),y=r*s(i*2.4+t)*.7-66*k;
