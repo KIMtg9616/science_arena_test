@@ -175,21 +175,19 @@ test('All subjects offer every role, including six physics and five recruits in 
  const icons=new Set();
  for(const [i,h] of HEROES.entries()){
   assert.match(palette[i],/^#[a-f0-9]{6}$/i);
+  for(let j=0;j<4;j++)icons.add(iconFor(h.id,j));
   if(i<12)continue;
   if(i>=28){
    const [key,j,n,m]=i<34?['physics',i-28,3,2]:['discoveries',i-34,5,3];
    assert.ok(portraitCss(h.id).includes('var(--art-'+key+')'));
    assert.ok(portraitCss(h.id).includes('background-position:'+(j%n/(n-1)*100)+'% '+(Math.floor(j/n)/(m-1)*100)+'%'));
-   const icons=h.skills.map((_,j)=>iconFor(h.id,j));
-   assert.ok(icons.every(i=>Number.isInteger(i)&&i>=0&&i<48));assert.equal(new Set(icons).size,4);
    continue;
   }
   assert.ok(portraitCss(h.id).includes('var(--art-scientists)'));
   assert.ok(portraitCss(h.id).includes('background-position:'+(i%4/3*100)+'% '+(Math.floor((i-12)/4)/3*100)+'%'));
-  for(let j of [0,3])icons.add(iconFor(h.id,j));
  }
- assert.ok([...icons].every(i=>Number.isInteger(i)&&i>=0&&i<48));
- assert.deepEqual([...icons].filter(n=>n>=24),Array.from({length:24},(_,i)=>i+24));
+ assert.equal(icons.size,196);
+ assert.deepEqual([...icons].sort((a,b)=>a-b),Array.from({length:196},(_,i)=>i));
 });
 test('Both teams see the selected recruits, including after leaving and resuming a match',()=>{
  for(let start=12;start<49;start+=4){

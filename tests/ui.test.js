@@ -51,7 +51,8 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   const buttons=id=>get(id).querySelectorAll('button');
   assert.equal(buttons('heroGrid').length,49);assert.equal(buttons('maps').length,3);
   const fields=['물리학','화학','생명과학','지구과학'];
-  const all=new Set();
+  const all=new Set(),skillImages=new Set();
+  const skillStyles=el=>[...el.innerHTML.matchAll(/style="(background-image:var\(--art-(?:icons|spectra|w[0-4])\);[^"]+)"/g)].map(m=>m[1]);
   for(const subject of fields){
    buttons('fieldFilter').find(b=>b.dataset.field===subject).click();
    assert.equal(get('heroCount').textContent,subject==='물리학'?'13명':'12명');
@@ -61,6 +62,9 @@ test('standalone game starts offline with embedded art, map and hero selection, 
     assert.ok(!all.has(hero));all.add(hero);
     buttons('heroGrid').find(b=>b.dataset.hero===hero).click();
     assert.equal(buttons('heroDetail').length,4);
+    const displayed=skillStyles(get('heroDetail'));
+    assert.equal(displayed.length,4);
+    for(const image of displayed)skillImages.add(image);
     assert.ok(get('heroClass').innerHTML.includes(subject));
     const explanations=new Set();
     for(const button of buttons('heroDetail')){
@@ -94,6 +98,7 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   get('resetRoster').click();assert.equal(buttons('heroGrid').length,49);
   buttons('fieldFilter').find(b=>b.dataset.field==='전체').click();
   buttons('heroGrid').find(b=>b.dataset.hero==='tesla').click();
+  assert.equal(skillImages.size,196);
   buttons('maps').find(b=>b.dataset.map==='rift').click();
   assert.equal(get('heroName').textContent,'테슬라');assert.match(get('ability').innerHTML,/교류 방전/);
   assert.equal(get('heroTitle').textContent,'Nikola Tesla');
@@ -118,10 +123,12 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   assert.match(get('fieldType').textContent,/보어의 걷기와 기본 공격/);
   assert.equal(get('modelCanvas')['aria-label'],'닐스 보어 전신 캐릭터');
   assert.match(get('researchSkills').innerHTML,/n=3·4·5·6/);
+  assert.deepEqual(skillStyles(get('researchSkills')),skillStyles(get('heroDetail')));
   assert.match(get('bioLink').href,/^https:/);
   assert.match(get('modelPhoto').innerHTML,/--art-(scientists|physics|discoveries)/);
   get('modelDialog').open=false;get('practice').click();heartbeat();
   assert.match(get('playerHud').innerHTML,/보어/);
+  assert.deepEqual(skillStyles(get('skillbar')),skillStyles(get('heroDetail')));
   assert.match(get('playerHud').innerHTML,/--art-(scientists|physics|discoveries)/);
   assert.match(get('skillbar').innerHTML,/수소 선 스펙트럼/);
   get('leaveConfirm').click();buttons('heroGrid').find(b=>b.dataset.hero==='tesla').click();
@@ -150,6 +157,7 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   const show=id=>{get(id).showModal=()=>get(id).open=true;get(id).close=()=>{get(id).open=false;get(id).listeners.close?.()}};
   for(const id of ['manual','graphics','store','spellDialog'])show(id);
   get('bookBtn').click();assert.equal(buttons('shelf').length,49);assert.match(get('entry').innerHTML,/고전압 코일/);
+  assert.deepEqual(skillStyles(get('entry')).slice(0,4),skillStyles(get('heroDetail')));
   get('lookup').value='멘델레예프';get('lookup').oninput();assert.equal(buttons('shelf').length,1);assert.match(get('entry').innerHTML,/구리 부메랑/);
   get('manual').close();get('gfxBtn').click();assert.equal(buttons('gfxBody').length,5);buttons('gfxBody')[2].click();get('graphics').close();
   buttons('heroGrid').find(b=>b.dataset.hero==='mendeleev').click();
@@ -158,6 +166,7 @@ test('standalone game starts offline with embedded art, map and hero selection, 
   buttons('moduleTiles')[5].click();assert.match(get('spellInfo').innerHTML,/헬륨 부력/);
   assert.match(get('spellInfo').innerHTML,/--art-w4/);
   buttons('moduleTiles')[0].click();assert.doesNotMatch(get('spellInfo').innerHTML,/헬륨 부력/);
+  assert.deepEqual(skillStyles(get('sampleSkills')),skillStyles(get('heroDetail')));
   get('versus').click();heartbeat();
   assert.equal(get('rightStage').hidden,false);
   assert.match(get('rightSpell').textContent,/궁극기 R.*원소 연쇄/);

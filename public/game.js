@@ -3,7 +3,7 @@ import {createRoomChat} from './chat.js';
 import {drawModelCard} from './people.js';
 import {ArenaAudio} from './audio.js';
 import {teamView,canShop,activeSkills,makePractice,trainSet,protectedCore,areaPower,AIM_NAMES,spreadPercent,RECOVERY,recoveryRate,HEROES,PLAYFIELDS,heroById,fieldById,makeGame,command,tick,snapshot,teamName,MAX_LEVEL,MAX_TIME,ENERGY_CAP,SKILL_RULES,ROBOT_REWARD,xpRequired,skillStatus,skillFeedback,EFFECTS} from './engine.js';
-import {researchIcon,showRecall,schoolFor,sampleField,sampleShot,prepareShot,showSpellSample,Painter,SPRITES,textureReady,atlasCss,portraitCss,scientistIndex,iconFor,palette,TEAM} from './art.js';
+import {researchIcon,showRecall,schoolFor,sampleField,sampleShot,prepareShot,showSpellSample,Painter,SPRITES,textureReady,atlasCss,portraitCss,scientistIndex,skillIcon,palette,TEAM} from './art.js';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scene=new Painter($('arena'),$('mini')), offline=location.protocol==='file:'||!!globalThis.ARENA_DATA;
 for(const [key,img] of Object.entries(SPRITES))document.documentElement.style.setProperty('--art-'+key,'url("'+img.src+'")');
@@ -15,6 +15,7 @@ const names=HEROES.map(h=>h.fullName);
 const fullNamesEN=HEROES.map(h=>h.english);
 const portraitHtml=id=>'<span class="artTile" style="'+portraitCss(id)+'" aria-hidden="true"></span>';
 const tileHtml=(name,i,cls='')=>'<span class="artTile '+cls+'" style="'+atlasCss(name,i)+'" aria-hidden="true"></span>';
+const skillTile=(id,slot,w=-1,cls='')=>tileHtml(...skillIcon(id,slot,w),cls);
 const researchTile=(id,slot,n,extra='')=>tileHtml(...researchIcon(id,slot,n),'relic '+extra);
 let pickId='newton',mapId='grove',category='전체',skillPreview=0;
 let gameMode='',room=null,meId=null,token='',sock=null,engine=null,loop=null,current=null,retry=0,leaving=false,stopTick=false,ended=false,matchNumber=0;
@@ -135,7 +136,7 @@ function previewSpell(i,w=-1){
  }
  const h=heroById(pickId),manual=!!lab?.manual&&activeSkills({hero:pickId,w})[i].mode!=='instant';
  showAbility(i);changeLab(manual);
- $('spellInfo').innerHTML=$('ability').innerHTML;
+ $('spellInfo').innerHTML=skillTile(pickId,i,-1,'relic')+$('ability').innerHTML;
  if(w>=0){
   const a=lab.set.s;$('spellInfo').innerHTML=researchTile(pickId,2,w)+'<b>W　'+a.name+' · '+AIM_NAMES[a.mode]+'</b><div>'+a.desc+' · 30 EN · '+a.cd+'초</div>';
   $('principle').textContent=a.principle
@@ -229,7 +230,7 @@ $('modelBtn').onclick=()=>{
  $('researchNote').hidden=!h.note;
  $('researchTopic').textContent=h.fullName+' · '+h.science;
  $('researchText').textContent=h.note;
- $('researchSkills').innerHTML=h.skills.map(a=>'<div><b>'+a.key+'</b><span><strong>'+a.name+'</strong> '+a.principle+'</span></div>').join('');
+ $('researchSkills').innerHTML=h.skills.map((a,i)=>'<div>'+skillTile(h.id,i,-1,'studyEmblem')+'<b>'+a.key+'</b><span><strong>'+a.name+'</strong> '+a.principle+'</span></div>').join('');
  $('bioLink').hidden=!h.source;if(h.source)$('bioLink').href=h.source;
  $('modelDialog').showModal();choosePose('walk');syncScene();animateModel(poseTime);
 };
@@ -250,7 +251,7 @@ function drawSelection(){
  $('heroName').textContent=h.name;$('heroName').classList.toggle('longName',h.name.length>5);
  $('heroClass').innerHTML=h.field+'<i></i>'+h.role;$('heroTitle').textContent=fullNamesEN[idx];$('science').textContent=h.science;
  $('heroArt').innerHTML='<div role="img" aria-label="'+names[idx]+' 초상화" class="hero-face" style="'+portraitCss(h.id)+'"></div>';
- $('heroDetail').innerHTML=h.skills.map((s,i)=>'<button class="previewSkill" data-preview="'+i+'" title="'+s.key+' · '+s.name+'" aria-label="'+s.key+' '+s.name+' 설명">'+tileHtml('icons',iconFor(h.id,i))+'<span class="key">'+s.key+'</span></button>').join('');
+ $('heroDetail').innerHTML=h.skills.map((s,i)=>'<button class="previewSkill" data-preview="'+i+'" title="'+s.key+' · '+s.name+'" aria-label="'+s.key+' '+s.name+' 설명">'+skillTile(h.id,i)+'<span class="key">'+s.key+'</span></button>').join('');
  for(const b of $('heroDetail').querySelectorAll('button')){
   b.onclick=()=>{sound('select');showAbility(+b.dataset.preview)};b.onpointerenter=e=>{if(e.pointerType==='mouse')showAbility(+b.dataset.preview)}
  }
@@ -424,14 +425,14 @@ const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%
 function byId(id){return !current||!id?null:[...current.players,...current.bots,...current.beasts,...current.structures,...current.pickups].find(a=>a.id===id)}
 function showSkillInfo(i){
  const p=meNow();if(!p||ended||scene.aiming)return;const s=activeSkills(p)[i];scene.highlight=i;
- const el=$('skillTip');el.innerHTML=s.key+' · '+s.name+' · '+AIM_NAMES[s.mode]+'<small>'+s.desc+' · Lv.'+s.unlockLevel+' · '+s.energyCost+' EN · '+s.cd+'초</small><small class="scientificNote">'+s.principle+'</small>';el.hidden=false;
+ const el=$('skillTip');el.innerHTML=skillTile(p.hero,i,p.w,'tipEmblem')+s.key+' · '+s.name+' · '+AIM_NAMES[s.mode]+'<small>'+s.desc+' · Lv.'+s.unlockLevel+' · '+s.energyCost+' EN · '+s.cd+'초</small><small class="scientificNote">'+s.principle+'</small>';el.hidden=false;
 }
 function hideSkillInfo(){scene.highlight=null;$('skillTip').hidden=true;clearTimeout(tipTimer)}
 function makeConsole(p){
  heroShown=p.hero;heroW=p.w;
  const h=heroById(p.hero);
  $('playerHud').innerHTML='<div class="artTile avatar" style="'+portraitCss(p.hero)+'"><b id="pLevel"></b></div><div class="meters"><div class="meterTitle"><span>'+h.name+'</span><small id="pStats"></small></div><div class="meter hp"><i id="hpFill"></i><div class="resource-label"><span>HP</span><span id="hpText"></span></div></div><div class="meter en"><i id="enFill"></i><div class="resource-label"><span id="rate">EN</span><span id="enText"></span></div></div><div class="meter xp" id="xpMeter"><i id="xpFill"></i></div></div>';
- $('skillbar').innerHTML=activeSkills(p).map((a,i)=>'<div class="skillSlot"><button class="skill-btn" data-skill="'+i+'" aria-label="'+a.key+' '+a.name+'">'+(i===1&&p.w>=0?researchTile(p.hero,2,p.w):tileHtml('icons',iconFor(h.id,i)))+'<span class="inside"></span><span class="key">'+a.key+'</span></button><div class="slotStatus"></div><small>'+a.energyCost+' EN</small></div>').join('');
+ $('skillbar').innerHTML=activeSkills(p).map((a,i)=>'<div class="skillSlot"><button class="skill-btn" data-skill="'+i+'" aria-label="'+a.key+' '+a.name+'">'+skillTile(p.hero,i,p.w)+'<span class="inside"></span><span class="key">'+a.key+'</span></button><div class="slotStatus"></div><small>'+a.energyCost+' EN</small></div>').join('');
  skillButtons=[...$('skillbar').querySelectorAll('button')];
  skillButtons.forEach((b,i)=>{
   let pressed=false;const tip=()=>showSkillInfo(i);
@@ -450,7 +451,7 @@ function putText(el,next){
 function hud(p){
  if(scene.aiming&&skillStatus(current,p,scene.aiming.slot)!=='ready')cancelAim();
  const g=current,t=g.time,m=fieldById(g.map);
- if(heroShown!==p.hero||heroW!==p.w){cancelAim();makeConsole(p)}
+ if(heroShown!==p.hero||heroW!==p.w){cancelAim();hideSkillInfo();makeConsole(p)}
  if(!g.lab)putText($('clock'),clock(Math.ceil(Math.max(0,MAX_TIME-t))));
  for(const [i,key] of ['blue','red'].entries()){
   const towers=g.structures.filter(s=>s.team===i&&s.kind==='tower'&&s.hp>0).length,core=g.structures.find(s=>s.team===i&&s.kind==='core');
@@ -938,7 +939,7 @@ $('bookBtn').onclick=()=>{
  const page=h=>{
   const spec=CHIPS[h.id];id=h.id;
   $('entry').innerHTML='<div class="identity">'+portraitHtml(id)+'<div><small>'+h.field+' · '+h.role+'</small><h2>'+h.fullName+'</h2>'+h.english+'</div></div><h3>'+h.science+'</h3><p>'+esc(h.note||h.science)+'</p>'+(h.source?'<a target="_blank" rel="noopener noreferrer" href="'+esc(h.source)+'">과학자 자료 읽기 ↗</a>':'')+
-  '<h3>전투로 표현한 연구 · '+motions[spec.shot]+'</h3>'+h.skills.map(a=>'<p><b>'+a.key+'　'+a.name+' · Lv.'+a.unlockLevel+'</b><br>'+esc(a.principle)+'<small>'+esc(a.desc)+'</small></p>').join('')+
+  '<h3>전투로 표현한 연구 · '+motions[spec.shot]+'</h3>'+h.skills.map((a,i)=>'<p class="bookItem">'+skillTile(h.id,i,-1,'relic')+'<b>'+a.key+'　'+a.name+' · Lv.'+a.unlockLevel+'</b><br>'+esc(a.principle)+'<small>'+esc(a.desc)+'</small></p>').join('')+
   '<h3>W 변형 · 각 300 RP</h3>'+spec.items.map((a,i)=>'<p class="bookItem">'+researchTile(h.id,2,i)+'<b>'+(i===spec.fav?'추천 · ':'')+a.item+' → '+a.name+'</b><br>'+a.desc+' · '+AIM_NAMES[a.mode]+' · '+a.cd+'초</p>').join('');
   $('entry').scrollTop=0;
   for(const b of $('shelf').querySelectorAll('[data-page]'))b.classList.toggle('active',b.dataset.page===id)

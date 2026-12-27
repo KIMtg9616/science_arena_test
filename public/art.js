@@ -11,9 +11,35 @@ export const textureReady=Promise.all(artNames.map(id=>new Promise(resolve=>{
  img.onload=()=>resolve(true);img.onerror=()=>resolve(false);
  img.src=globalThis.ARENA_DATA?.[id]||'./assets/'+id+'.webp';
 })));
-const sheets={gear:[4,3],w0:[7,7],w1:[7,7],w2:[7,7],w3:[7,7],w4:[7,7],physics:[3,2],discoveries:[5,3],icons:[6,4],spectra:[6,4],scientists:[4,4],units:[4,4],roster:[4,3],props:[3,3]};
+const sheets={gear:[4,3],w0:[7,7],w1:[7,7],w2:[7,7],w3:[7,7],w4:[7,7],physics:[3,2],discoveries:[5,3],icons:[14,7],spectra:[14,7],scientists:[4,4],units:[4,4],roster:[4,3],props:[3,3]};
+// Fixed asset order shared by the two base sheets and the five W-item sheets.
+// Selection filters, teams and visual effect themes never determine an icon.
+const iconRows=Object.freeze([
+ 'newton','tesla','einstein','curie','mendeleev','lavoisier','darwin',
+ 'mendel','pasteur','wegener','hutton','tharp','young','faraday',
+ 'bohr','maxwell','boyle','lechatelier','hodgkin','avogadro','schleiden',
+ 'ingenhousz','mcclintock','fleming','lehmann','lorenz','kepler','hess',
+ 'hawking','galileo','rutherford','heisenberg','schrodinger','feynman','dalton',
+ 'bunsen','arrhenius','lewis','joliot','hooke','linnaeus','jenner',
+ 'franklin','margulis','anning','moho','koppen','leavitt','hubble'
+]);
+const iconIndex=new Map(iconRows.map((key,i)=>[key,i]));
+export function iconFor(id,slot){
+ const row=iconIndex.get(id);
+ if(row===undefined||!Number.isInteger(slot)||slot<0||slot>3)throw new RangeError('Unknown scientist or skill '+id+' '+slot);
+ return row*4+slot
+}
+export function skillIcon(id,slot,w=-1){
+ const index=iconFor(id,slot);
+ if(slot===1&&Number.isInteger(w)&&w>=0&&w<5)return ['w'+w,Math.floor(index/4)];
+ return ['icons',index]
+}
 export const atlasCss=(id,index=0)=>{
- if(id==='icons'&&index>=24){id='spectra';index-=24}
+ // 14 columns by 7 rows. Two neighboring tiles per scientist.
+ if(id==='icons'){
+  if(index%4>=2)id='spectra'; // Q/W on the first sheet, E/R on the second.
+  index=Math.floor(index/4)*2+index%2
+ }
  const [cols,rows]=sheets[id]||[1,1];
  const x=(index%cols)/Math.max(1,cols-1)*100,y=Math.floor(index/cols)/Math.max(1,rows-1)*100;
  return 'background-image:var(--art-'+id+');background-size:'+cols*100+'% '+rows*100+'%;background-position:'+x+'% '+y+'%;';
@@ -21,7 +47,7 @@ export const atlasCss=(id,index=0)=>{
 export const scientistIndex=id=>HEROES.findIndex(a=>a.id===id);
 // Research sheets are in permanent roster order. Effect themes differ for several scientists.
 export function researchIcon(id,slot,n){
- if(slot===2)return n<0?['icons',iconFor(id,1)]:['w'+n,scientistIndex(id)];
+ if(slot===2)return skillIcon(id,1,n);
  if(slot>=3)return ['gear',slot+5];
  return ['gear',n?slot*4+n-1:11]
 }
@@ -32,15 +58,6 @@ export const portraitCss=id=>{
  if(i>=28)return atlasCss('physics',i-28);
  return i<12?atlasCss('roster',Math.max(i,0)):atlasCss('scientists',i-12)
 };
-export const iconFor=(id,i)=>[[0,1,2,3],[4,5,6,7],[8,9,6,3],[10,1,8,11],[13,22,9,14],[12,22,16,14],[6,15,2,17],[15,16,1,17],[18,16,19,17],[20,22,6,21],[21,22,2,0],[23,1,6,19],
- [24,1,9,25],[26,16,2,27],[28,6,1,29],[30,22,2,31],
- [32,16,10,33],[34,1,16,35],[36,22,6,37],[38,16,15,39],
- [40,6,9,41],[42,22,2,43],[44,16,6,45],[46,9,6,47],
- [4,1,2,7],[13,22,6,31],[18,16,19,17],[23,22,2,21],
- [8,9,2,3],[6,2,28,29],[28,22,10,30],[24,9,6,25],[30,1,8,31],[4,16,24,27],
- [13,22,32,33],[12,10,6,29],[34,15,2,14],[38,16,9,39],[10,1,28,11],
- [40,22,2,24],[15,16,44,41],[18,16,1,47],[36,22,6,37],[42,16,15,43],
- [20,22,23,21],[24,22,6,21],[23,12,20,19],[28,16,9,29],[8,9,6,0]][heroById(id).theme]?.[i]??0;
 export const palette=['#6dd7ff','#56bdff','#c9a1ff','#7bffb4','#ffa254','#ffcd6a','#a2ee65','#5cf7ae','#4aefdb','#82ebff','#ff8042','#3dd7ff',...HEROES.slice(12).map(h=>h.color)];
 export const TEAM=['#44e8ff','#ff766a','#ebbf71'];
 const TAU=Math.PI*2;

@@ -23,6 +23,6 @@ const html=read('index.html')
  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>\n'+read('style.css')+'\n</style>')
  .replace('<script type="module" src="./game.js"></script>',()=>'<script>\n'+js+'\n</script>');
 if(!html.includes('globalThis.ARENA_DATA={')||!html.includes('<style>')||html.includes('type="module"'))throw Error('Incomplete build');
-const dest=process.argv[2]||'ScienceArena_V17_Demo.html';
+const dest=process.argv[2]||'ScienceArena_V18_Demo.html';
 fs.writeFileSync(dest,html);
 console.log(dest);
