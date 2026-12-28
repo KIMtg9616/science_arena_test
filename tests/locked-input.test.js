@@ -51,7 +51,7 @@ for (const creature of ['shell','drake']) test('Click '+creature+' then Space or
  const mockCanvas=c=>new Proxy({canvas:c,createRadialGradient(){return {addColorStop:noop}},createLinearGradient(){return {addColorStop:noop}}},{get:(obj,k)=>k in obj?obj[k]:noop});
  for(const el of [arena,get('mini')])el.getContext=()=>mockCanvas(el);
  const code=fs.readFileSync(new URL('../public/game.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
- new Script(code).runInNewContext({...art,...engine,...await import('../public/catalog.js'),Painter:class extends art.Painter{constructor(...args){super(...args);arena.scene=this}},ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
+ new Script(code).runInNewContext({...art,...engine,...await import('../public/protection.js'),...await import('../public/catalog.js'),Painter:class extends art.Painter{constructor(...args){super(...args);arena.scene=this}},ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
  get('create').click();client.onopen();client.receive({type:'welcome',id:'tester',code:'GAME23',token:'test'});
  const g=engine.makeGame([{id:'tester',hero:'tesla',name:'연구원',team:0}],2,'rift'),p=g.players[0];
  Object.assign(p,{level:6,energy:180,x:1920,y:1080});

@@ -1,3 +1,4 @@
+import {protectionLeft,protectedPose,protectionBadge} from './protection.js';
 import {drawSkill} from './skillfx.js';
 import {portalLayer,afterGate,SCHOOLS} from './recall.js';
 import {HOME} from './terrain.js';
@@ -464,6 +465,8 @@ function hasGroundPass(f){
   (f.mode==='instant'||f.skill===3||f.style==='teamheal')
 }
 function renderFX(c,f,age,ownId,scale,actors){
+ // Respawn is drawn on the current pose, never as an independent timed burst.
+ if(f.kind==='summon'&&f.hero&&f.text==='복귀')return;
  if(f.kind==='arrival'||f.kind==='departure'){
   afterGate(c,heroById(f.hero).field,f.x,f.y,age/.73,f.kind==='arrival',paintOptions);return
  }
@@ -506,7 +509,7 @@ function renderFX(c,f,age,ownId,scale,actors){
 const drawLayer=(o,me)=>o.hero?1:0;
 function footMarks(c,objects,me,g,t){
  for(const o of objects){
-  if(!o.hero||o.hp<=0)continue;
+  if(!o.hero||o.hp<=0||protectionLeft(o,g.time)>0)continue;
   const {x,y,face:dir}=o,col=TEAM[o.team];
   oval(c,x,y+3,37,14,'#02091494','#07152ecc',3.9);
   c.beginPath();c.ellipse(x,y,37,15,0,-Math.PI/2,-Math.PI/2+TAU*o.hp/o.maxHp);c.lineWidth=3;c.strokeStyle=col;c.stroke();
@@ -545,6 +548,7 @@ function drawEntity(c,o,t,g,mine,selected,walking,swing,camera){
   }else if(beast){oval(c,x,y,52,25,'#090b1b66',color+'aa',2);label(c,Math.ceil(o.respawn-g.time)+'s',x,y,17,'#f3dbc7')}
   return;
  }
+ const remaining=protectionLeft(o,g.time);
  const size=core?204:building?161:robot?(o.siege?67:50):beast?o.type==='shell'?126:145:87;
  const blink=box((.24-swing)*4,0,1),dir=o.face===-1?-1:1;
  const bob=walking?Math.abs(Math.sin(t*12))*6:beast||robot?anim*2.1:0;
@@ -559,7 +563,7 @@ function drawEntity(c,o,t,g,mine,selected,walking,swing,camera){
   }
  }else if(beast)oval(c,x,y,size*.43,size*.18,color+'32',color,3);
  if(o.siege){aura(c,x,y,33,'#ffcd65',t*.8,4);glow(c,x,py,40,'#ffc557',.26)}
- if(marked){
+ if(marked&&!remaining){
   const r=size*.51;
   oval(c,x,y,r,r*.44,'#ffde7028','#ffdfa3',2.6);
   for(let z=0;z<4;z++){
@@ -574,10 +578,12 @@ function drawEntity(c,o,t,g,mine,selected,walking,swing,camera){
   const gate=o.recall>g.time,subject=heroById(o.hero).field;
   const k=gate?box(1-(o.recall-(camera.rt??g.time))/fieldById(g.map).recallSeconds,0,1):0;
   if(gate)portalLayer(c,subject,x,y,k,false,paintOptions);
-  if(o.invuln>g.time)oval(c,x,y-65,61,87,'#ffea7c18','#ffda7c',2);
   if(o.veil>g.time)c.globalAlpha*=.6;
   const action=camera.action??(swing<.48?g.fx?.findLast?.(f=>f.source===o.id&&['cast','hit'].includes(f.kind))?.skill:-1);
-  drawFieldUnit(c,o.hero,x,y,mine?.98:.92,t,walking,swing,dir,SPRITES,action,k);
+  if(remaining){
+   protectedPose(c,o,remaining,Math.max(0,(camera.rt??g.time)-g.time),paintOptions,
+    (ctx,u,v)=>drawFieldUnit(ctx,o.hero,u,v,mine?.98:.92,t,walking,swing,dir,SPRITES,action,k));
+  }else drawFieldUnit(c,o.hero,x,y,mine?.98:.92,t,walking,swing,dir,SPRITES,action,k);
   if(gate){
    portalLayer(c,subject,x,y,k,true,paintOptions);
    if(!camera.overview)gateMeter(c,x,y+33,k,subject,fieldById(g.map).recallSeconds);
@@ -612,8 +618,9 @@ function annotations(c,entities,me,g,view){
   const col=mine?'#9ff377':beast?'#ffd88e':TEAM[o.team];
   const name=o.dummy?'표적 '+(1+Number(o.id.slice(-1))):hero?(mine?'나':o.bot?'AI':o.name.slice(0,6))+' · '+heroById(o.hero).name:beast?EFFECTS[o.type].name:core?(g.structures.some(a=>a.team===o.team&&a.kind==='tower'&&a.hp>0)?'핵심 결정 · 보호 중':'핵심 결정'):'방어탑';
   const w=(hero?68:beast?75:core?103:90)*s,h=7*s;
-  const half=Math.max(w/2+3*s,Array.from(name).reduce((n,ch)=>n+(ch.charCodeAt(0)<256?3.6:6.3),2)*s);
-  const left=Math.max(half,w/2+(hero?17:3)*s),top=(mine?33:20)*s;
+  const remaining=protectionLeft(o,g.time);
+  const half=Math.max(remaining?49*s:0,w/2+3*s,Array.from(name).reduce((n,ch)=>n+(ch.charCodeAt(0)<256?3.6:6.3),2)*s);
+  const left=Math.max(half,w/2+(hero?17:3)*s),top=(remaining?47:mine?33:20)*s;
   const minX=view.x+left+2,maxX=view.x+view.w-half-2;
   const center=box(o.x,minX,maxX);
   if(Math.abs(center-o.x)>w*.8)continue;
@@ -656,7 +663,8 @@ function annotations(c,entities,me,g,view){
   }
   if(!view.overview||mine||building){
    label(c,name,x,y-11*s,12.1*s,mine?'#fff2af':'#fffffa','center',700,3.3*s);
-   if(mine&&!side&&y<o.y)path(c,[[x-6*s,y-31*s],[x+6*s,y-31*s],[x,y-24*s]],'#4f381a',1,'#fff1ae');
+   if(remaining)protectionBadge(c,x,y-34*s,s,remaining);
+   else if(mine&&!side&&y<o.y)path(c,[[x-6*s,y-31*s],[x+6*s,y-31*s],[x,y-24*s]],'#4f381a',1,'#fff1ae');
   }
   c.restore();
  }

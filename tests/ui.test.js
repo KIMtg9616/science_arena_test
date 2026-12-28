@@ -225,12 +225,16 @@ test('live HUD waits for mouse confirmation, cancels without casting, supports t
  const mockCanvas=c=>new Proxy({canvas:c,createRadialGradient(){return {addColorStop:noop}},createLinearGradient(){return {addColorStop:noop}}},{get:(obj,k)=>k in obj?obj[k]:noop});
  for(const el of [arena,get('mini')])el.getContext=()=>mockCanvas(el);
  const code=fs.readFileSync(new URL('../public/game.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
- new Script(code).runInNewContext({...art,...engine,...await import('../public/catalog.js'),ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
+ new Script(code).runInNewContext({...art,...engine,...await import('../public/protection.js'),...await import('../public/catalog.js'),ArenaAudio,drawModelCard,createRoomChat,document,window,performance,crypto,WebSocket:FakeSocket,location:{protocol:'https:',host:'test.invalid'},setTimeout:noop,clearTimeout:noop,clearInterval:noop,requestAnimationFrame:f=>frame=f,sessionStorage:{},localStorage:{getItem:()=>null,setItem:noop}});
  get('create').click();client.onopen();client.receive({type:'welcome',id:'tester',code:'GAME23',token:'test'});
  const g=engine.makeGame([{id:'tester',hero:'tesla',name:'연구원',team:0}],2,'grove'),p=g.players[0];
  Object.assign(p,{level:6,energy:180,x:1600,y:900});
  let drawTime=performance.now();const publish=()=>{client.receive({type:'game',state:engine.snapshot(g)});frame(drawTime+=110)};
  publish();
+ p.invuln=g.time+1.4;publish();
+ assert.match(get('boons').innerHTML,/부활 무적 · 1\.4초/);
+ assert.equal(get('boons').innerHTML.match(/무적/g).length,1);
+ p.invuln=0;publish();assert.doesNotMatch(get('boons').innerHTML,/무적/);
  const key=(code,key=code)=>document.listeners.keydown({code,key,preventDefault:noop});
  const evt=(x,y,button=0,kind='mouse')=>({clientX:x,clientY:y,button,pointerType:kind,pointerId:7,preventDefault:noop});
  // A delayed frame for the prior target must not leave the marker latched after recall.

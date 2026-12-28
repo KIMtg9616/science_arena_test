@@ -1,3 +1,4 @@
+import {protectionLeft,protectionTime} from './protection.js';
 import {CHIPS,PRICES,RANKS,BOOST,POTIONS,SLOTS,PINGS,motions,offer} from './catalog.js';
 import {createRoomChat} from './chat.js';
 import {drawModelCard} from './people.js';
@@ -477,12 +478,13 @@ function hud(p){
   putText(b.parentElement.querySelector('.slotStatus'),caption);
   b.setAttribute('aria-label',rule.key+' '+rule.name+' · '+caption+' · '+rule.energyCost+' EN');
  });
- const buffs=[];
+ const buffs=[],protectedFor=protectionLeft(p,t);
+ if(protectedFor>0)buffs.push('<span class="reviveStatus">부활 무적 · '+protectionTime(protectedFor)+'</span>');
  if(p.shield>0)buffs.push('보호막 '+Math.ceil(p.shield)+' · '+Math.ceil(p.shieldUntil-t)+'초');
  if(p.powerUntil>t)buffs.push('피해 +25% · '+Math.ceil(p.powerUntil-t)+'초');
  if(p.speedUntil>t)buffs.push('질주 +35% · '+Math.ceil(p.speedUntil-t)+'초');
  if(p.slowUntil>t)buffs.push('둔화 · '+Math.ceil(p.slowUntil-t)+'초');
- for(const [key,title] of Object.entries({invuln:'무적',swift:'속도 포션',rush:'가속',root:'속박',fury:'기본 공격 강화',veil:'은신'}))if(p[key]>t)buffs.push(title+' '+Math.ceil(p[key]-t)+'초');
+ for(const [key,title] of Object.entries({swift:'속도 포션',rush:'가속',root:'속박',fury:'기본 공격 강화',veil:'은신'}))if(p[key]>t)buffs.push(title+' '+Math.ceil(p[key]-t)+'초');
  hudExtra(p);
  changeHtml($('boons'),buffs.join('<br>'));
  $('respawn').hidden=p.hp>0||ended;putText($('respawn'),Math.ceil(p.respawn-t)+'초 후 부활');

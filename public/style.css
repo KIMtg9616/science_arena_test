@@ -465,3 +465,6 @@ dialog#graphics{width:min(620px,92vw)}
  #skillTip{min-height:0}
  #researchSkills .studyEmblem{width:31px;height:31px}
 }
+
+#boons .reviveStatus{color:#ffdf85;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#boons .reviveStatus::before{content:"";display:inline-block;width:.86em;height:.94em;vertical-align:-.09em;margin-right:.32em;background:linear-gradient(110deg,#fff6c2 48%,#ffbe3a 50%);clip-path:polygon(50% 0,100% 17%,94% 67%,50% 100%,6% 67%,0 17%)}
